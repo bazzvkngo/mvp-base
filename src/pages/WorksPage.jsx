@@ -23,7 +23,7 @@ import WorkQuickPurchase from "../features/works/WorkQuickPurchase.jsx";
 import useWorkFormSubmit from "../features/works/useWorkFormSubmit.js";
 import WorkQuoteSelector from "../features/works/WorkQuoteSelector.jsx";
 import WorkProjectBoard from "../features/works/WorkProjectBoard.jsx";
-import {WORK_CLOSED_BALANCE_LIMIT, hasWorkInventoryMaterials, WORK_EXPENSE_CATEGORIES, WORK_PRIORITIES, WORK_STATUSES, buildQuickWorkCreationPayload, buildWorkDailyCostSummary, canManageWorks, canOperateWorkTask, canViewWorkProfitability, filterWorkCostsByTaskScope, getClosedWorks, getDefaultBoardWorkId, getEligibleWorkQuoteOptions, getInventoryCurrentCost, getWorkAccumulatedCost, getWorkClosedResultKind, getWorkExpenseDocumentLabel, getWorkCostSummary, getWorkDraftErrors, getWorkHistoricalPersonIdentity, getWorkMemberIdentity, getWorkMemberOptionLabel, getWorkOperationalIndicators, getWorkPersonShort, getWorkPriorityLabel, getWorkSaleMaterials, getWorkSaleMaterialsByWork, getWorkStatusLabel, getWorkTaskProgress, humanizeWorkEvent, isWorkClosed, isWorkOperationalReadOnly, matchesWorkFilters, resolveWorkMaterialScan, WORK_COST_SCOPE_ORPHAN} from "../domain/workModel.mjs";
+import {WORK_CLOSED_BALANCE_LIMIT, hasWorkInventoryMaterials, WORK_EXPENSE_CATEGORIES, WORK_PRIORITIES, WORK_STATUSES, buildQuickWorkCreationPayload, buildWorkDailyCostSummary, canManageWorks, canOperateWorkTask, canViewWorkBalance, canViewWorkCosts, filterWorkCostsByTaskScope, getClosedWorks, getDefaultBoardWorkId, getEligibleWorkQuoteOptions, getInventoryCurrentCost, getWorkAccumulatedCost, getWorkClosedResultKind, getWorkExpenseDocumentLabel, getWorkCostSummary, getWorkDraftErrors, getWorkHistoricalPersonIdentity, getWorkMemberIdentity, getWorkMemberOptionLabel, getWorkOperationalIndicators, getWorkPersonShort, getWorkPriorityLabel, getWorkSaleMaterials, getWorkSaleMaterialsByWork, getWorkStatusLabel, getWorkTaskProgress, humanizeWorkEvent, isWorkClosed, isWorkOperationalReadOnly, matchesWorkFilters, resolveWorkMaterialScan, WORK_COST_SCOPE_ORPHAN} from "../domain/workModel.mjs";
 import {canManageSales} from "../domain/saleModel.mjs";
 import {listarMiembrosNegocio} from "../services/businessMemberService.js";
 import {listarClientes} from "../services/clientService.js";
@@ -210,7 +210,7 @@ export default function WorksPage({businessId, countryCode, currencyCode, curren
     try {
       const [file, balance] = await Promise.all([
         cargarFichaTrabajo(businessId, workId, {role, currentUserUid}),
-        canViewWorkProfitability(role) ? obtenerBalanceTrabajo(businessId, workId) : Promise.resolve(null),
+        canViewWorkBalance(role) ? obtenerBalanceTrabajo(businessId, workId) : Promise.resolve(null),
       ]);
       setDetail({...file, balance});
     }
@@ -269,7 +269,8 @@ export default function WorksPage({businessId, countryCode, currencyCode, curren
 
   const visibleWorks = useMemo(() => works.filter((work) => matchesWorkFilters(work, {...filters, estado: ["activos", "todos"].includes(filters.estado) ? "todos" : filters.estado, incluirCerrados: filters.estado === "todos"})), [filters, works]);
   const hiddenClosedCount = ["todos", "completado", "cancelado"].includes(filters.estado) ? 0 : works.filter(isWorkClosed).length;
-  const canSeeProfitability = canViewWorkProfitability(role);
+  const canSeeCosts = canViewWorkCosts(role);
+  const canSeeBalance = canViewWorkBalance(role);
   // Los 20 cierres más recientes cargan su balance en paralelo; un fallo de uno no tumba a los demás.
   const closedBalanceIds = useMemo(() => getClosedWorks(works).slice(0, WORK_CLOSED_BALANCE_LIMIT).map((work) => work.id), [works]);
   const closedBalanceKey = closedBalanceIds.join("|");
@@ -287,8 +288,8 @@ export default function WorksPage({businessId, countryCode, currencyCode, curren
     setClosedBalancesLoading(false);
   }, [businessId]);
   useEffect(() => {
-    if (view === "closed" && canSeeProfitability && !loading && !loadError && closedBalanceKey) loadClosedBalances(closedBalanceKey.split("|"));
-  }, [canSeeProfitability, closedBalanceKey, loadClosedBalances, loadError, loading, view]);
+    if (view === "closed" && canSeeBalance && !loading && !loadError && closedBalanceKey) loadClosedBalances(closedBalanceKey.split("|"));
+  }, [canSeeBalance, closedBalanceKey, loadClosedBalances, loadError, loading, view]);
   // Lo que el formulario necesita de las fuentes secundarias: mientras cargan se muestra "Cargando…" y no se puede guardar,
   // para no crear un trabajo sin cliente, responsable o cotización solo porque esos datos aún no llegaron.
   const quotesPending = quotesState.loading || salesState.loading;
@@ -404,8 +405,8 @@ export default function WorksPage({businessId, countryCode, currencyCode, curren
   // Formularios de costos de siempre, acotados a una tarea ("" = General), uno por pestaña
   // del diálogo de costos: Gastos, Horas hombre y Materiales.
   const renderBoardCosts = (scope, section) => section === "materiales"
-    ? <MaterialsSection key={`materials-${boardWorkId}-${scope}`} businessId={businessId} canManage={canManage} countryCode={countryCode} currency={boardCurrency} currentUserUid={currentUserUid} loading={boardLoading} movements={boardDetail.materiales} processing={processing} products={inventoryProducts} productsError={Boolean(inventoryState.error)} productsLoading={inventoryState.loading} readOnly={boardReadOnly} role={role} runAction={runBoardAction} saleMaterials={boardSaleMaterials} showAmounts={canSeeProfitability} taskId={scope} tasks={boardDetail.tareas} workId={boardWorkId} />
-    : <FinancialSection key={`costs-${section}-${boardWorkId}-${scope}`} businessId={businessId} canManage={canManage} currency={boardCurrency} currentUserUid={currentUserUid} expenses={boardDetail.gastos} labor={boardDetail.horasHombre} loading={boardLoading} materials={boardDetail.materiales} members={members} membersError={Boolean(membersState.error)} membersLoading={membersState.loading} part={section === "horas" ? "labor" : "expenses"} processing={processing} readOnly={boardReadOnly} role={role} runAction={runBoardAction} saleMaterials={boardSaleMaterials} showAmounts={canSeeProfitability} taskId={scope} tasks={boardDetail.tareas} workId={boardWorkId} />;
+    ? <MaterialsSection key={`materials-${boardWorkId}-${scope}`} businessId={businessId} canManage={canManage} countryCode={countryCode} currency={boardCurrency} currentUserUid={currentUserUid} loading={boardLoading} movements={boardDetail.materiales} processing={processing} products={inventoryProducts} productsError={Boolean(inventoryState.error)} productsLoading={inventoryState.loading} readOnly={boardReadOnly} role={role} runAction={runBoardAction} saleMaterials={boardSaleMaterials} showAmounts={canSeeCosts} taskId={scope} tasks={boardDetail.tareas} workId={boardWorkId} />
+    : <FinancialSection key={`costs-${section}-${boardWorkId}-${scope}`} businessId={businessId} canManage={canManage} currency={boardCurrency} currentUserUid={currentUserUid} expenses={boardDetail.gastos} labor={boardDetail.horasHombre} loading={boardLoading} materials={boardDetail.materiales} members={members} membersError={Boolean(membersState.error)} membersLoading={membersState.loading} part={section === "horas" ? "labor" : "expenses"} processing={processing} readOnly={boardReadOnly} role={role} runAction={runBoardAction} saleMaterials={boardSaleMaterials} showAmounts={canSeeCosts} taskId={scope} tasks={boardDetail.tareas} workId={boardWorkId} />;
   const requestStateChange = (next) => {
     if (next === selectedWork?.estado) return;
     if (next === "cancelado") { setCancelWork(selectedWork); return; }
@@ -424,7 +425,7 @@ export default function WorksPage({businessId, countryCode, currencyCode, curren
       {Object.keys(BACKGROUND_SOURCES).filter((key) => sources[key].error).map((key) => <SourceFailure key={key} message={`${sources[key].error} ${BACKGROUND_SOURCES[key].impact}`} onRetry={() => loadSource(key)} />)}
       <div className="works-toolbar"><div className="works-view-switch" role="group" aria-label="Vista"><button type="button" className={view === "list" ? "is-active" : ""} onClick={() => setView("list")}><AppIcon icon={LayoutList} size={17} />Lista</button><button type="button" className={view === "board" ? "is-active" : ""} onClick={() => setView("board")}><AppIcon icon={Columns3} size={17} />Tablero</button><button type="button" className={view === "closed" ? "is-active" : ""} onClick={() => setView("closed")}><AppIcon icon={Archive} size={17} />Cerrados</button></div>{view === "list" && <span>{visibleWorks.length} trabajo{visibleWorks.length === 1 ? "" : "s"}</span>}</div>
       {view === "list" && <div className="erp-filters works-filters"><label className="erp-field works-search"><span className="erp-field__label">Buscar por número, título o cliente</span><span className="works-search-control"><AppIcon icon={Search} size={18} /><input className="erp-control" value={filters.query} onChange={(event) => setFilters((current) => ({...current, query: event.target.value}))} /></span></label><Filter label="Estado" value={filters.estado} onChange={(value) => setFilters((current) => ({...current, estado: value}))}><option value="activos">Activos</option><option value="todos">Todos, incluidos cerrados</option>{WORK_STATUSES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</Filter><Filter label="Prioridad" value={filters.prioridad} onChange={(value) => setFilters((current) => ({...current, prioridad: value}))}><option value="todas">Todas</option>{WORK_PRIORITIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</Filter><Filter label="Responsable principal" disabled={membersState.loading} value={filters.responsableUid} onChange={(value) => setFilters((current) => ({...current, responsableUid: value}))}><option value="todos">Todos</option>{members.map((member) => <option key={member.uid} value={member.uid}>{getWorkMemberIdentity(member)}</option>)}</Filter></div>}
-      {loading ? (view === "board" ? <LoadingState variant="section" label="Cargando trabajos..." /> : <SkeletonRegion label="Cargando trabajos..."><SkeletonTable className="erp-desktop-only" columns={canManage ? 8 : 7} twoLine /><SkeletonCards className="erp-card-list erp-mobile-only" /></SkeletonRegion>) : view === "board" ? (works.length ? <WorkProjectBoard actions={boardActions} canManage={canManage} canOperate={(task) => canOperateWorkTask(task, {canManage, role, currentUserUid})} costs={{expenses: boardDetail.gastos, labor: boardDetail.horasHombre, materials: boardDetail.materiales, additionals: boardDetail.adicionales}} currency={boardCurrency} currentUserUid={currentUserUid} detail={boardDetail} error={boardError} loading={boardPending} members={members} onOpenFicha={() => boardWork && openDetail(boardWork)} onRetry={() => loadBoardDetail(boardWorkId)} onSelectWork={selectBoardWork} processing={processing} projectCost={boardCost.total} renderCosts={renderBoardCosts} showAmounts={canSeeProfitability} terminal={boardReadOnly} work={boardWork} workId={boardWorkId} works={works} /> : <WorksEmptyState hasAnyWork={false} canManage={canManage} onCreate={openNew} />) : view === "closed" ? <WorkClosedProjects balances={closedBalances} balancesError={closedBalancesError} balancesLoading={closedBalancesLoading} canViewProfitability={canSeeProfitability} onOpenWork={(work) => openDetail(work, canSeeProfitability ? "balance" : "datos")} onRetryBalances={() => loadClosedBalances(closedBalanceIds.filter((id) => !closedBalances[id]))} works={works} /> : <WorkList works={visibleWorks} hasAnyWork={works.length > 0} hiddenClosedCount={hiddenClosedCount} filtersActive={filters.query.trim() !== "" || filters.estado !== "activos" || filters.prioridad !== "todas" || filters.responsableUid !== "todos"} canManage={canManage} members={members} onCreate={openNew} onEdit={openEdit} onOpen={openDetail} costPending={salesState.loading || Boolean(salesState.error)} saleMaterialsByWork={saleMaterialsByWork} />}
+      {loading ? (view === "board" ? <LoadingState variant="section" label="Cargando trabajos..." /> : <SkeletonRegion label="Cargando trabajos..."><SkeletonTable className="erp-desktop-only" columns={canManage ? 8 : 7} twoLine /><SkeletonCards className="erp-card-list erp-mobile-only" /></SkeletonRegion>) : view === "board" ? (works.length ? <WorkProjectBoard actions={boardActions} canManage={canManage} canOperate={(task) => canOperateWorkTask(task, {canManage, role, currentUserUid})} costs={{expenses: boardDetail.gastos, labor: boardDetail.horasHombre, materials: boardDetail.materiales, additionals: boardDetail.adicionales}} currency={boardCurrency} currentUserUid={currentUserUid} detail={boardDetail} error={boardError} loading={boardPending} members={members} onOpenFicha={() => boardWork && openDetail(boardWork)} onRetry={() => loadBoardDetail(boardWorkId)} onSelectWork={selectBoardWork} processing={processing} projectCost={boardCost.total} renderCosts={renderBoardCosts} showAmounts={canSeeCosts} terminal={boardReadOnly} work={boardWork} workId={boardWorkId} works={works} /> : <WorksEmptyState hasAnyWork={false} canManage={canManage} onCreate={openNew} />) : view === "closed" ? <WorkClosedProjects balances={closedBalances} balancesError={closedBalancesError} balancesLoading={closedBalancesLoading} canViewProfitability={canSeeBalance} onOpenWork={(work) => openDetail(work, canSeeBalance ? "balance" : "datos")} onRetryBalances={() => loadClosedBalances(closedBalanceIds.filter((id) => !closedBalances[id]))} works={works} /> : <WorkList works={visibleWorks} hasAnyWork={works.length > 0} hiddenClosedCount={hiddenClosedCount} filtersActive={filters.query.trim() !== "" || filters.estado !== "activos" || filters.prioridad !== "todas" || filters.responsableUid !== "todos"} canManage={canManage} members={members} onCreate={openNew} onEdit={openEdit} onOpen={openDetail} costPending={salesState.loading || Boolean(salesState.error)} saleMaterialsByWork={saleMaterialsByWork} />}
       </>}
     </section>
 
@@ -473,14 +474,14 @@ export default function WorksPage({businessId, countryCode, currencyCode, curren
                 {!operationalReadOnly && <Button type="button" variant="ghost-danger" disabled={Boolean(processing)} onClick={() => setCancelWork(selectedWork)}>Cancelar trabajo</Button>}
               </>}
             </div>
-            <WorkSummary work={selectedWork} cost={projectCost.total} costPending={detailLoading || Boolean(detailError)} breakdown={projectCost} onOpenBalance={canSeeProfitability ? () => setDetailTab("balance") : undefined} members={members} showAmounts={canSeeProfitability} />
+            <WorkSummary work={selectedWork} cost={projectCost.total} costPending={detailLoading || Boolean(detailError)} breakdown={projectCost} onOpenBalance={canSeeBalance ? () => setDetailTab("balance") : undefined} members={members} showAmounts={canSeeCosts} />
             {selectedWork.estado === "en_espera" && selectedWork.motivoEspera && <p className="works-wait-reason">En espera: {selectedWork.motivoEspera}</p>}
             {getWorkOperationalIndicators(selectedWork).noRecentActivity && <div className="works-message works-message--warning works-detail-alert"><span>Sin actividad reciente (3 días o más).</span>{canManage && !operationalReadOnly && <Button type="button" variant="secondary" onClick={() => setDetailTab("notas")}>Agregar nota</Button>}</div>}
             {allTasksDone && <div className="works-detail-notice"><span>Todas las tareas están hechas.</span><Button type="button" variant="secondary" disabled={Boolean(processing)} onClick={() => requestStateChange("completado")}>Marcar como completado</Button></div>}
           </div>
 
           {detailError ? <LoadFailure message={detailError} onRetry={() => loadDetail(selectedWork.id)} /> : <div className="works-detail-body">
-          <Tabs className="works-detail-tabs" idPrefix="work-detail" label="Secciones del trabajo" onChange={setDetailTab} tabs={canSeeProfitability ? WORK_DETAIL_TABS : WORK_DETAIL_TABS.filter((tab) => tab.id !== "balance")} value={detailTab} />
+          <Tabs className="works-detail-tabs" idPrefix="work-detail" label="Secciones del trabajo" onChange={setDetailTab} tabs={canSeeBalance ? WORK_DETAIL_TABS : WORK_DETAIL_TABS.filter((tab) => tab.id !== "balance")} value={detailTab} />
           <TabPanel active={detailTab === "datos"} id="datos" idPrefix="work-detail">
             <section className="works-detail-section works-overview">
               <h3>Datos</h3>
@@ -510,12 +511,12 @@ export default function WorksPage({businessId, countryCode, currencyCode, curren
               processing={processing}
               readOnly={operationalReadOnly || inventoryState.loading || Boolean(inventoryState.error)}
               role={role}
-              showAmounts={canSeeProfitability}
+              showAmounts={canSeeCosts}
               tasks={detail.tareas}
             />
           </TabPanel>
 
-          {canSeeProfitability && <TabPanel active={detailTab === "balance"} id="balance" idPrefix="work-detail">
+          {canSeeBalance && <TabPanel active={detailTab === "balance"} id="balance" idPrefix="work-detail">
             <WorkBalanceSection balance={detail.balance} loading={detailLoading} />
             <DailyCostSummary currency={selectedWork.moneda || currencyCode || "CLP"} loading={detailLoading} rows={dailyCosts} />
             {detail.ventas.some((sale) => sale.estado === "confirmada") && <SaleMaterialsGroup currency={selectedWork.moneda || currencyCode || "CLP"} loading={detailLoading} readOnly={operationalReadOnly} saleMaterials={saleMaterials} />}

@@ -979,12 +979,13 @@ assert.doesNotMatch(styles, /works-more-details/, "sin estilos del desplegable")
   assert.doesNotMatch(datos, /Término planificado/, "Datos no repite el término que ya muestra la franja");
   assert.match(datos, /works-empty-line/);
 }
-assert.match(page, /const canSeeProfitability = canViewWorkProfitability\(role\);/, "un único helper decide quién ve montos: OWNER, ADMIN y FINANZAS");
-assert.match(page, /\{canSeeProfitability && <TabPanel active=\{detailTab === "balance"\} id="balance" idPrefix="work-detail">\s*<WorkBalanceSection balance=\{detail\.balance\} loading=\{detailLoading\} \/>/, "el panel Balance (balance y Costos por día) solo se dibuja con permiso de ganancias");
-assert.match(page, /tabs=\{canSeeProfitability \? WORK_DETAIL_TABS : WORK_DETAIL_TABS\.filter\(\(tab\) => tab\.id !== "balance"\)\}/, "quien no ve montos no tiene la pestaña Balance");
+assert.match(page, /const canSeeCosts = canViewWorkCosts\(role\);/, "los costos operativos los decide canViewWorkCosts: OWNER, ADMIN y FINANZAS");
+assert.match(page, /const canSeeBalance = canViewWorkBalance\(role\);/, "el balance y la ganancia los decide canViewWorkBalance: OWNER y FINANZAS (SPEC 042)");
+assert.match(page, /\{canSeeBalance && <TabPanel active=\{detailTab === "balance"\} id="balance" idPrefix="work-detail">\s*<WorkBalanceSection balance=\{detail\.balance\} loading=\{detailLoading\} \/>/, "el panel Balance (balance y Costos por día) solo se dibuja con permiso de ganancias");
+assert.match(page, /tabs=\{canSeeBalance \? WORK_DETAIL_TABS : WORK_DETAIL_TABS\.filter\(\(tab\) => tab\.id !== "balance"\)\}/, "quien no ve montos no tiene la pestaña Balance");
 {
   // Decisión de producto: sin permiso de ganancias ningún monto de costo ni precio en Proyectos y trabajos.
-  assert.equal((page.match(/showAmounts=\{canSeeProfitability\}/g) || []).length, 5, "ficha, tablero, adicionales y los diálogos de costos (Gastos y Horas, y Materiales) reciben el mismo helper");
+  assert.equal((page.match(/showAmounts=\{canSeeCosts\}/g) || []).length, 5, "ficha, tablero, adicionales y los diálogos de costos (Gastos y Horas, y Materiales) reciben el mismo helper");
   assert.match(page, /\{showAmounts && <div className="works-summary-card__metric works-summary-card__metric--primary">/, "la ficha oculta el Costo acumulado y su desglose");
   assert.match(page, /<h4>Gastos<\/h4>\{showAmounts && <strong>/, "Gastos: sin total");
   assert.match(page, /\{showAmounts && activeExpenses\.length > 0 && <WorkCostBreakdown/, "Gastos: sin costos directos/indirectos");
@@ -1065,12 +1066,15 @@ console.log("OK escáner de salida de material: disponible, no disponible y cant
   assert.match(main, /searchParams\.get\("vista"\) === "cerrados" \? "closed"/);
   assert.match(main, /<AppIcon icon=\{Archive\} size=\{17\} \/>Cerrados/);
   assert.ok(main.indexOf("{loadError ? <LoadFailure message={loadError} onRetry={load} /> : <>") < main.indexOf("<WorkClosedProjects"), "un fallo de carga de la lista reemplaza a Cerrados: nunca se muestra como vacío");
-  assert.match(main, /canViewProfitability=\{canSeeProfitability\}/);
-  assert.match(main, /const canSeeProfitability = canViewWorkProfitability\(role\)/);
+  assert.match(main, /canViewProfitability=\{canSeeBalance\}/);
+  assert.match(main, /const canSeeCosts = canViewWorkCosts\(role\)/);
+  assert.match(main, /const canSeeBalance = canViewWorkBalance\(role\)/);
+  assert.match(main, /canViewWorkBalance\(role\) \? obtenerBalanceTrabajo\(businessId, workId\)/, "SPEC 042: la ficha solo pide el balance a quien ve ganancias (ADMIN no)");
+  assert.equal(/canSeeProfitability|canViewWorkProfitability/.test(main), false, "SPEC 042: no queda el helper único anterior");
   assert.match(main, /closedBalanceIds = useMemo\(\(\) => getClosedWorks\(works\)\.slice\(0, WORK_CLOSED_BALANCE_LIMIT\)/, "balances limitados a los 20 cierres más recientes");
   assert.match(main, /Promise\.allSettled\(ids\.map\(\(id\) => obtenerBalanceTrabajo\(businessId, id\)\)\)/, "balances en paralelo, un fallo no tumba a los demás");
-  assert.match(main, /if \(view === "closed" && canSeeProfitability && !loading && !loadError && closedBalanceKey\)/, "sin permiso de ganancias no se pide ningún balance");
-  assert.match(main, /openDetail\(work, canSeeProfitability \? "balance" : "datos"\)/, "cada fila abre la ficha en Balance (Datos sin permiso de ganancias)");
+  assert.match(main, /if \(view === "closed" && canSeeBalance && !loading && !loadError && closedBalanceKey\)/, "sin permiso de ganancias no se pide ningún balance");
+  assert.match(main, /openDetail\(work, canSeeBalance \? "balance" : "datos"\)/, "cada fila abre la ficha en Balance (Datos sin permiso de ganancias)");
   assert.match(main, /matchesWorkFilters\(work, \{\.\.\.filters, estado: \["activos", "todos"\]\.includes\(filters\.estado\) \? "todos" : filters\.estado, incluirCerrados: filters\.estado === "todos"\}\)/, "la Lista muestra solo activos salvo que se pida lo contrario");
   assert.match(main, /estado: "activos", prioridad: "todas"/, "el filtro Estado arranca en Activos");
   assert.match(main, /<option value="activos">Activos<\/option><option value="todos">Todos, incluidos cerrados<\/option>/);
@@ -1383,7 +1387,7 @@ console.log("OK gasto Material con documento: suma siempre; sin documento se man
   assert.match(summarySource, /Horas \{money\(breakdown\.labor\)\} · Gastos \{money\(breakdown\.expenses\)\} · Materiales \{money\(breakdown\.materials\)\}/, "desglose con datos que la ficha ya cargó");
   assert.match(summarySource, /\{!costPending && breakdown && /, "sin desglose mientras carga o falla");
   assert.match(summarySource, /onClick=\{onOpenBalance\}>Ver balance completo<\/button>/);
-  assert.match(detailSource, /onOpenBalance=\{canSeeProfitability \? \(\) => setDetailTab\("balance"\) : undefined\}/, "el enlace abre la pestaña Balance y solo con permiso de ver ganancias");
+  assert.match(detailSource, /onOpenBalance=\{canSeeBalance \? \(\) => setDetailTab\("balance"\) : undefined\}/, "el enlace abre la pestaña Balance y solo con permiso de ver ganancias");
   assert.doesNotMatch(summarySource, /correo|email|secondary|<small>/, "el encabezado de la ficha solo muestra el nombre del responsable");
   assert.match(detailSource, /<div className="works-detail-body">\s*<Tabs className="works-detail-tabs"/, "las pestañas y sus paneles comparten un bloque para que el sticky abarque todos los paneles");
   assert.match(styles, /\.works-detail-tabs \{[^}]*position: sticky; top: 0;/, "las pestañas quedan fijas bajo el título del diálogo");

@@ -1,5 +1,6 @@
 import {getBarcodeLookupCandidates, normalizeBarcode} from "./barcode.mjs";
 import {matchesRutSearch} from "./rut.mjs";
+import {BUSINESS_PERMISSIONS, hasBusinessPermission} from "./rbac.mjs";
 export const WORK_MODEL_VERSION = 2;
 export const WORK_FILE_MODEL_VERSION = 1;
 export const WORK_TASK_MODEL_VERSION = 2;
@@ -232,8 +233,16 @@ export function getEligibleWorkAdditionalOptions(additionals = [], {workId = ""}
   );
 }
 
-export function canViewWorkProfitability(role) {
+// SPEC 042: dos niveles. Costos operativos de Trabajos (gastos, horas, materiales a costo y costo
+// acumulado) los ven OWNER, ADMIN y FINANZAS. El balance (ingresos, resultado y margen) solo lo ven
+// quienes tienen `profitability.read`: OWNER y FINANZAS. Es un filtro de pantalla; el balance además
+// se valida en la callable obtenerBalanceTrabajo.
+export function canViewWorkCosts(role) {
   return ["OWNER", "ADMIN", "FINANZAS"].includes(String(role || "").toUpperCase());
+}
+
+export function canViewWorkBalance(role) {
+  return hasBusinessPermission(role, BUSINESS_PERMISSIONS.PROFITABILITY_READ);
 }
 
 export function adaptWorkBalance(raw = {}) {

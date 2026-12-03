@@ -11,8 +11,8 @@ import useBusinessFormat from "../../hooks/useBusinessFormat";
 
 // Vista "Cerrados" de /trabajos (SPEC 028 etapa B2): proyectos completados y
 // cancelados, el cierre más reciente primero, con cliente, fecha de cierre y
-// duración (planificada contra real). Solo quien tiene canViewWorkProfitability
-// (`canViewProfitability`) ve además ingresos, costos, resultado y margen, que
+// duración (planificada contra real). Solo quien tiene canViewWorkBalance
+// (`canViewProfitability`: OWNER y FINANZAS, SPEC 042) ve además ingresos, costos, resultado y margen, que
 // vienen del balance del trabajo para los 20 cierres más recientes; sin ese
 // permiso las columnas monetarias ni se dibujan.
 //

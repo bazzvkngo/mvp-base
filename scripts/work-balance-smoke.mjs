@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
-import {adaptWorkBalance, canViewWorkProfitability} from "../src/domain/workModel.mjs";
+import {adaptWorkBalance, canViewWorkBalance, canViewWorkCosts} from "../src/domain/workModel.mjs";
 
 const require = createRequire(import.meta.url);
 const {calculateWorkBalance, obtenerBalanceTrabajoHandler, WORK_BALANCE_MODEL_VERSION} = require("../functions/workBalance.js");
@@ -175,7 +175,8 @@ assert.equal(roundMoney(undated.gastosDirectos - undatedMonthly.gastosDirectos),
 assert.equal(roundMoney(undated.costoTotal - undatedMonthly.costoTotal), 42000, "la diferencia es exactamente lo no fechado: 30000 + 5000 + 7000");
 console.log("OK sin fecha: registrosSinFecha=3; el mensual difiere del acumulado exactamente en lo no fechado (42000 de costo, 200000 de ingreso)");
 
-assert.equal(canViewWorkProfitability("OWNER"), true); assert.equal(canViewWorkProfitability("ADMIN"), true); assert.equal(canViewWorkProfitability("FINANZAS"), true); assert.equal(canViewWorkProfitability("TECNICO"), false); assert.equal(canViewWorkProfitability("MEMBER"), false);
+assert.equal(canViewWorkBalance("OWNER"), true); assert.equal(canViewWorkBalance("ADMIN"), false, "SPEC 042: ADMIN no ve el balance"); assert.equal(canViewWorkBalance("FINANZAS"), true); assert.equal(canViewWorkBalance("TECNICO"), false); assert.equal(canViewWorkBalance("MEMBER"), false);
+assert.equal(canViewWorkCosts("ADMIN"), true, "ADMIN conserva los costos operativos de Trabajos");
 assert.equal(adaptWorkBalance(complete).rentabilidadPct, 40);
 
 const snapshot = (value) => ({exists: value != null, data: () => value});
@@ -198,6 +199,7 @@ const financeBalance = await obtenerBalanceTrabajoHandler({auth: {uid: "finance-
 assert.equal(financeBalance.resultado, 80000);
 await assert.rejects(() => obtenerBalanceTrabajoHandler({auth: {uid: "member-a", role: "MEMBER"}, data: {businessId: "business-a", trabajoId: "work-a"}}, dependencies), (error) => error.code === "permission-denied");
 await assert.rejects(() => obtenerBalanceTrabajoHandler({auth: {uid: "tech-a", role: "TECNICO"}, data: {businessId: "business-a", trabajoId: "work-a"}}, dependencies), (error) => error.code === "permission-denied");
-console.log("OK seguridad: margen limitado a OWNER/ADMIN/FINANZAS y denegado a TECNICO");
+await assert.rejects(() => obtenerBalanceTrabajoHandler({auth: {uid: "admin-a", role: "ADMIN"}, data: {businessId: "business-a", trabajoId: "work-a"}}, dependencies), (error) => error.code === "permission-denied", "SPEC 042: la callable rechaza a ADMIN");
+console.log("OK seguridad: balance limitado a OWNER/FINANZAS y denegado a ADMIN, MEMBER y TECNICO");
 
 console.log("WORK_BALANCE_SMOKE_OK");

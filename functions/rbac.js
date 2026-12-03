@@ -25,7 +25,10 @@ const INVENTORY_WRITE_ROLES = PURCHASE_WRITE_ROLES;
 const WORK_MANAGEMENT_ROLES = BUSINESS_MANAGEMENT_ROLES;
 const WORK_OPERATION_ROLES = Object.freeze(["OWNER", "ADMIN", "TECNICO", "MEMBER"]);
 const FINANCE_WRITE_ROLES = Object.freeze(["OWNER", "ADMIN", "FINANZAS"]);
-const BALANCE_READ_ROLES = FINANCE_WRITE_ROLES;
+// SPEC 042: el balance (ingresos, resultado y margen) es solo de OWNER y FINANZAS. ADMIN sigue
+// escribiendo finanzas (FINANCE_WRITE_ROLES), pero ya no lee el balance. Debe coincidir con los
+// roles que tienen `profitability.read` en src/domain/rbac.mjs (lo verifica scripts/rbac-smoke.mjs).
+const BALANCE_READ_ROLES = Object.freeze(["OWNER", "FINANZAS"]);
 
 module.exports = {
   ASSIGNABLE_BUSINESS_ROLES,

@@ -47,7 +47,7 @@ const MODULE = getRouteMeta("/empleados");
 const PREDEFINED_PROFILES = ["OWNER", ...MANAGEABLE_BUSINESS_MEMBER_ROLES];
 const PREDEFINED_PROFILE_DESCRIPTIONS = Object.freeze({
   OWNER: "Acceso completo al negocio, incluida la administración de miembros y perfiles.",
-  ADMIN: "Acceso amplio a los módulos del negocio, salvo funciones reservadas al propietario.",
+  ADMIN: "Acceso amplio a los módulos del negocio, salvo funciones reservadas al propietario. No ve ganancia, margen ni balance.",
   VENTAS: "Clientes, cotizaciones y ventas, con consulta de inventario y referencias.",
   COMPRAS: "Proveedores, órdenes, recepciones y compras, con acceso a inventario y costos.",
   TECNICO: "Inventario y proyectos y trabajos para consulta y operación técnica.",

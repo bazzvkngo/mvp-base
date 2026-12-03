@@ -18,6 +18,8 @@ assert.equal(hasBusinessPermission("FINANZAS", P.SALES_READ) && hasBusinessPermi
 assert.equal(hasBusinessPermission("VENTAS", P.PROFITABILITY_READ), false, "VENTAS no debe ver rentabilidad V4");
 assert.equal(hasBusinessPermission("MEMBER", P.PROFITABILITY_READ), false, "MEMBER no debe ver rentabilidad V4");
 assert.equal(hasBusinessPermission("TECNICO", P.PROFITABILITY_READ), false);
+// SPEC 042: ADMIN tampoco ve rentabilidad V4; la puerta (sales.read + profitability.read) es la que usa ReportProfitabilityV4Section.
+assert.equal(hasBusinessPermission("ADMIN", P.SALES_READ) && hasBusinessPermission("ADMIN", P.PROFITABILITY_READ), false, "ADMIN no debe ver rentabilidad V4");
 console.log("OK caso 1/2: la matriz RBAC real decide quién ve Reports V4 (sin permisos nuevos)");
 
 function saleSegment(overrides = {}) {

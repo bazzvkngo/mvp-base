@@ -104,9 +104,12 @@ export const BUSINESS_PERMISSIONS = Object.freeze({
 
 const P = BUSINESS_PERMISSIONS;
 const ALL_PERMISSIONS = Object.freeze(Object.values(P));
+// Reservado al propietario (y FINANZAS, en el caso de la rentabilidad): ADMIN hereda todo lo demás,
+// incluidos los permisos que se agreguen en el futuro. SPEC 042: ADMIN no ve ganancia, margen ni balance.
+const ADMIN_EXCLUDED_PERMISSIONS = Object.freeze([P.MEMBERS_MANAGE, P.PROFITABILITY_READ]);
 const permissionsByRole = Object.freeze({
   OWNER: ALL_PERMISSIONS,
-  ADMIN: ALL_PERMISSIONS.filter((permission) => permission !== P.MEMBERS_MANAGE),
+  ADMIN: ALL_PERMISSIONS.filter((permission) => !ADMIN_EXCLUDED_PERMISSIONS.includes(permission)),
   VENTAS: [P.DASHBOARD_READ, P.CLIENTS_READ, P.CLIENTS_WRITE, P.QUOTES_READ,
     P.QUOTES_WRITE, P.SALES_READ, P.SALES_WRITE, P.INVENTORY_READ,
     P.REFERENCES_READ, P.PRICING_READ, P.ACCOUNT_READ],

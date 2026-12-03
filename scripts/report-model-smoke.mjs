@@ -64,7 +64,7 @@ import {
   MONTHLY_PROFIT_EXPLANATION_WITHOUT_PROJECTS,
   PROFIT_PRODUCTS_ONLY_NOTE,
 } from "../src/domain/reportMonthlySummary.mjs";
-import {canViewWorkProfitability} from "../src/domain/workModel.mjs";
+import {canViewWorkBalance, canViewWorkCosts} from "../src/domain/workModel.mjs";
 
 const range = {start: "2026-08-01", end: "2026-08-31", days: 31};
 
@@ -370,8 +370,11 @@ assert.equal(normalizeInventoryAcquisition({fechaAdquisicion: "2026-08-12"}, {fa
 const expense = normalizeWorkCost({id: "g1", trabajoId: "work-1", fecha: "2026-08-14", concepto: "Traslado", categoria: "OPERATIVO", monto: 40, moneda: "USD", estado: "vigente", registradoPorUid: "tech-1"}, {kind: "GASTO", work: {id: "work-1", numero: "TRB-1"}});
 const labor = normalizeWorkCost({id: "h1", trabajoId: "work-1", fecha: "2026-08-15", concepto: "Diagnóstico", horas: 2, total: 60, moneda: "USD", estado: "vigente", tecnicoUid: "tech-1"}, {kind: "HH", work: {id: "work-1", numero: "TRB-1"}});
 assert.deepEqual(filterWorkCosts([expense, labor], {range, projectId: "work-1", userId: "tech-1", currency: "USD"}).map((entry) => entry.kind), ["HH", "GASTO"]);
-assert.equal(canViewWorkProfitability("MEMBER"), false);
-assert.equal(canViewWorkProfitability("ADMIN"), true);
+assert.equal(canViewWorkBalance("MEMBER"), false);
+assert.equal(canViewWorkBalance("ADMIN"), false, "SPEC 042: ADMIN no ve ganancia ni balance");
+assert.equal(canViewWorkBalance("OWNER"), true);
+assert.equal(canViewWorkBalance("FINANZAS"), true);
+assert.equal(canViewWorkCosts("ADMIN"), true);
 
 const salesCsv = buildReportCsv("sales", {items: sales.slice(0, 1)});
 assert.match(salesCsv, /"Número";"Fecha";"Cliente"/);

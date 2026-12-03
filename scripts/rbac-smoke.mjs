@@ -148,11 +148,14 @@ assert.match(inventorySource, /\{showAmounts && showAcquisitions && adapted\.tip
 assert.match(inventorySource, /\{showCosts && <Detail label="Costo promedio neto"/, "los costos de la ficha siguen declarados, y la sección entera solo se dibuja con showAmounts");
 // Decisión de producto: en Proyectos y trabajos solo OWNER, ADMIN y FINANZAS ven montos; en Inventario no los ven TECNICO ni MEMBER (OWNER, ADMIN, FINANZAS, VENTAS y COMPRAS siguen igual). Es un filtro de pantalla: los permisos de arriba no cambian.
 {
-  const {canViewWorkProfitability} = await import("../src/domain/workModel.mjs");
-  assert.deepEqual(BUSINESS_ROLES.filter((role) => canViewWorkProfitability(role)).sort(), ["ADMIN", "FINANZAS", "OWNER"]);
-  assert.equal(canViewWorkProfitability("TECNICO"), false);
+  const {canViewWorkBalance, canViewWorkCosts} = await import("../src/domain/workModel.mjs");
+  // SPEC 042: costos operativos de Trabajos (OWNER, ADMIN, FINANZAS) y balance/ganancia (solo OWNER y FINANZAS).
+  assert.deepEqual(BUSINESS_ROLES.filter((role) => canViewWorkCosts(role)).sort(), ["ADMIN", "FINANZAS", "OWNER"]);
+  assert.deepEqual(BUSINESS_ROLES.filter((role) => canViewWorkBalance(role)).sort(), ["FINANZAS", "OWNER"]);
+  assert.equal(canViewWorkCosts("TECNICO"), false);
+  assert.equal(canViewWorkBalance("TECNICO"), false);
   assert.match(inventorySource, /const showAmounts = !\["TECNICO", "MEMBER"\]\.includes\(normalizeBusinessRole\(role\)\);/, "Inventario: TECNICO y MEMBER no ven montos");
-  assert.equal(/canViewWorkProfitability/.test(inventorySource), false, "Inventario ya no depende de la regla de Proyectos y trabajos");
+  assert.equal(/canViewWorkProfitability|canViewWorkCosts|canViewWorkBalance/.test(inventorySource), false, "Inventario ya no depende de la regla de Proyectos y trabajos");
   // Solo cuentan los roles que abren Inventario (INVENTORY_READ); SECRETARIA no entra.
   const inventoryAmountRoles = BUSINESS_ROLES.filter((role) => hasBusinessPermission(role, P.INVENTORY_READ) && !["TECNICO", "MEMBER"].includes(normalizeBusinessRole(role))).sort();
   assert.deepEqual(inventoryAmountRoles, ["ADMIN", "COMPRAS", "FINANZAS", "OWNER", "VENTAS"], "Inventario muestra montos a OWNER, ADMIN, FINANZAS, VENTAS y COMPRAS");
@@ -160,6 +163,35 @@ assert.match(inventorySource, /\{showCosts && <Detail label="Costo promedio neto
 assert.equal(/\{showCosts && adapted\.tipoItem === "producto" && <AcquisitionHistory/.test(inventorySource), false);
 assert.equal(hasBusinessPermission("TECNICO", P.INVENTORY_COSTS_READ) && !hasBusinessPermission("TECNICO", P.PURCHASES_READ), true, "TECNICO ve costos pero no el historial");
 assert.equal(hasBusinessPermission("FINANZAS", P.PROFITABILITY_READ), true);
+// SPEC 042: ADMIN no ve ganancia, margen ni balance; OWNER y FINANZAS sí. ADMIN conserva todo lo demás.
+{
+  const profitabilityRoles = BUSINESS_ROLES.filter((role) => hasBusinessPermission(role, P.PROFITABILITY_READ)).sort();
+  assert.deepEqual(profitabilityRoles, ["FINANZAS", "OWNER"], "profitability.read: solo OWNER y FINANZAS");
+  assert.equal(hasBusinessPermission("OWNER", P.PROFITABILITY_READ), true);
+  assert.equal(hasBusinessPermission("ADMIN", P.PROFITABILITY_READ), false);
+  assert.equal(hasBusinessPermission({role: "ADMIN"}, P.PROFITABILITY_READ), false, "también con el negocio activo como objeto");
+  assert.deepEqual(
+    Object.values(P).filter((permission) => hasBusinessPermission("ADMIN", permission)),
+    Object.values(P).filter((permission) => ![P.MEMBERS_MANAGE, P.PROFITABILITY_READ].includes(permission)),
+    "ADMIN tiene todos los permisos salvo members.manage y profitability.read"
+  );
+  assert.deepEqual(
+    Object.values(P).filter((permission) => hasBusinessPermission("OWNER", permission)),
+    Object.values(P),
+    "OWNER conserva todos los permisos"
+  );
+  for (const permission of [P.SALES_READ, P.SALES_WRITE, P.QUOTES_WRITE, P.PRICING_READ, P.INVENTORY_COSTS_READ,
+    P.PURCHASES_READ, P.WORKS_READ, P.WORKS_MANAGE, P.REPORTS_READ, P.FINANCE_READ, P.FINANCE_WRITE]) {
+    assert.equal(hasBusinessPermission("ADMIN", permission), true, `ADMIN conserva ${permission}`);
+  }
+  assert.equal(canAccessBusinessPath("ADMIN", "/reportes"), true, "ADMIN sigue abriendo Reportes (Ventas y Compras)");
+  assert.equal(canAccessBusinessPath("ADMIN", "/ventas"), true);
+  assert.equal(canAccessBusinessPath("ADMIN", "/trabajos"), true);
+  // Paridad con el backend: la callable del balance acepta exactamente a quienes tienen profitability.read.
+  assert.deepEqual([...backendRbac.BALANCE_READ_ROLES].sort(), profitabilityRoles, "BALANCE_READ_ROLES coincide con profitability.read");
+  assert.equal(backendRbac.BALANCE_READ_ROLES.includes("ADMIN"), false);
+  assert.equal(backendRbac.FINANCE_WRITE_ROLES.includes("ADMIN"), true, "ADMIN sigue escribiendo finanzas");
+}
 assert.equal(hasBusinessPermission("FINANZAS", P.COMPANY_WRITE), false);
 assert.equal(hasBusinessPermission("MEMBER", P.CLIENTS_READ), true);
 assert.equal(hasBusinessPermission("MEMBER", P.CLIENTS_WRITE), false);
@@ -392,10 +424,13 @@ await assert.rejects(
   crearVentaHandler({data: {businessId: "business"}}, rejectingDependencies("COMPRAS")),
   (error) => error.code === "permission-denied"
 );
-await assert.rejects(
-  obtenerBalanceTrabajoHandler({data: {businessId: "business"}}, rejectingDependencies("TECNICO")),
-  (error) => error.code === "permission-denied"
-);
-console.log("OK RBAC: Functions rechazan cruces VENTAS/COMPRAS y margen para TECNICO");
+for (const role of ["TECNICO", "ADMIN", "MEMBER", "VENTAS", "COMPRAS"]) {
+  await assert.rejects(
+    obtenerBalanceTrabajoHandler({data: {businessId: "business"}}, rejectingDependencies(role)),
+    (error) => error.code === "permission-denied",
+    `obtenerBalanceTrabajo debe rechazar a ${role}`
+  );
+}
+console.log("OK RBAC: Functions rechazan cruces VENTAS/COMPRAS y el balance para ADMIN, MEMBER y TECNICO");
 
 console.log("RBAC_SMOKE_OK");

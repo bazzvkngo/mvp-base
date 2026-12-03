@@ -3,7 +3,7 @@ import {readFile} from "node:fs/promises";
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {createServer} from "vite";
-import {canManageWorks, canViewWorkProfitability} from "../src/domain/workModel.mjs";
+import {canManageWorks, canViewWorkBalance, canViewWorkCosts} from "../src/domain/workModel.mjs";
 
 // PROJECTS_V3 ETAPA 1 (SPEC 019): selector de cotización buscable + fix de
 // visibilidad de WorkBalanceSection para FINANZAS. Sin Firebase real: se usa
@@ -12,7 +12,7 @@ import {canManageWorks, canViewWorkProfitability} from "../src/domain/workModel.
 // importa servicios que a su vez importan src/firebase/firebaseConfig.js
 // (mismo hallazgo ya documentado en ETAPA 2/3 de Reports V4); por eso la
 // visibilidad del balance se prueba sobre la función de permiso real
-// (canViewWorkProfitability) y sobre un escaneo del código fuente que
+// (canViewWorkBalance, SPEC 042) y sobre un escaneo del código fuente que
 // confirma cómo quedó cableada esa condición en el JSX.
 
 function quoteOption({id, numero, cliente, rut, proyecto, total = 1000, moneda = "CLP"}) {
@@ -102,15 +102,20 @@ try {
 }
 
 // --- Casos 10-13: visibilidad del balance por permiso real (sin permisos nuevos) ---
-assert.equal(canViewWorkProfitability("OWNER"), true);
-assert.equal(canViewWorkProfitability("ADMIN"), true);
-assert.equal(canViewWorkProfitability("FINANZAS"), true);
-assert.equal(canViewWorkProfitability("VENTAS"), false);
-assert.equal(canViewWorkProfitability("COMPRAS"), false);
-assert.equal(canViewWorkProfitability("MEMBER"), false);
-assert.equal(canViewWorkProfitability("TECNICO"), false);
-assert.equal(canViewWorkProfitability(""), false);
-console.log("OK casos 10/11/13: FINANZAS ve el balance por el mismo permiso ya usado para pedirlo; roles sin profitability.read no lo ven");
+assert.equal(canViewWorkBalance("OWNER"), true);
+assert.equal(canViewWorkBalance("ADMIN"), false, "SPEC 042: ADMIN no ve el balance");
+assert.equal(canViewWorkBalance("FINANZAS"), true);
+assert.equal(canViewWorkBalance("VENTAS"), false);
+assert.equal(canViewWorkBalance("COMPRAS"), false);
+assert.equal(canViewWorkBalance("MEMBER"), false);
+assert.equal(canViewWorkBalance("TECNICO"), false);
+assert.equal(canViewWorkBalance(""), false);
+// Los costos operativos de Trabajos (gastos, horas, materiales a costo) siguen siendo de OWNER, ADMIN y FINANZAS.
+assert.equal(canViewWorkCosts("OWNER"), true);
+assert.equal(canViewWorkCosts("ADMIN"), true, "ADMIN conserva los costos de Trabajos");
+assert.equal(canViewWorkCosts("FINANZAS"), true);
+for (const role of ["VENTAS", "COMPRAS", "MEMBER", "TECNICO", "SECRETARIA", ""]) assert.equal(canViewWorkCosts(role), false, `${role || "sin rol"} no ve costos de Trabajos`);
+console.log("OK casos 10/11/13: el balance lo ven OWNER y FINANZAS (profitability.read); ADMIN conserva solo los costos operativos");
 
 assert.equal(canManageWorks("OWNER"), true);
 assert.equal(canManageWorks("ADMIN"), true);
@@ -124,8 +129,8 @@ const worksPageSource = await readFile(
 );
 assert.match(
   worksPageSource,
-  /\{canSeeProfitability && <TabPanel active=\{detailTab === "balance"\} id="balance" idPrefix="work-detail">\s*<WorkBalanceSection/,
-  "el balance debe gatearse con canViewWorkProfitability(role), no con canManage ni un hardcode de roles"
+  /\{canSeeBalance && <TabPanel active=\{detailTab === "balance"\} id="balance" idPrefix="work-detail">\s*<WorkBalanceSection/,
+  "el balance debe gatearse con canViewWorkBalance(role), no con canManage ni un hardcode de roles"
 );
 assert.doesNotMatch(
   worksPageSource,
@@ -137,6 +142,6 @@ assert.doesNotMatch(
   /role\s*===\s*["']OWNER["']\s*\|\|\s*role\s*===\s*["']ADMIN["']\s*\|\|\s*role\s*===\s*["']FINANZAS["']/,
   "no debe introducirse un hardcode OWNER||ADMIN||FINANZAS en paralelo al helper RBAC"
 );
-console.log("OK caso 14: el fix quedó cableado sobre el permiso RBAC real (canViewWorkProfitability), sin backend/RBAC nuevo ni hardcode paralelo");
+console.log("OK caso 14: el fix quedó cableado sobre el permiso RBAC real (canViewWorkBalance), sin backend/RBAC nuevo ni hardcode paralelo");
 
 console.log("PROJECTS_V3_STAGE1_SMOKE_OK");

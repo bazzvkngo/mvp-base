@@ -213,7 +213,7 @@ try {
 
     // Sin permiso de ganancias: nada monetario ni columna de balance.
     const withoutProfit = renderClosed({canViewProfitability: false, balancesError: "No se pudo cargar el balance de 1 proyecto."});
-    assert.doesNotMatch(withoutProfit, /Ganó|Perdió|Ingresos|Costos|Resultado|Margen|<th>Balance<\/th>|\$\s?\d|Cargando balances|No se pudo cargar el balance/, "sin canViewWorkProfitability no hay nada monetario, ni aviso de balances");
+    assert.doesNotMatch(withoutProfit, /Ganó|Perdió|Ingresos|Costos|Resultado|Margen|<th>Balance<\/th>|\$\s?\d|Cargando balances|No se pudo cargar el balance/, "sin canViewWorkBalance no hay nada monetario, ni aviso de balances");
     assert.match(withoutProfit, /Cableado bodega/); assert.match(withoutProfit, /Plan 10 d · Real 13 d/); assert.match(withoutProfit, /Cliente SA/);
 
     // Estados: carga de balances, error (separado del vacío) y vacío.

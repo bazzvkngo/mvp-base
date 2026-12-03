@@ -1811,7 +1811,7 @@
    "module": null,
    "roles": {
     "OWNER": true,
-    "ADMIN": true,
+    "ADMIN": false,
     "VENTAS": false,
     "COMPRAS": false,
     "TECNICO": false,

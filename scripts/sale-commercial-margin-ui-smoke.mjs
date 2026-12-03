@@ -52,8 +52,10 @@ const sale = (overrides = {}) => ({
 });
 
 const P = BUSINESS_PERMISSIONS;
+assert.equal(hasBusinessPermission("OWNER", P.PROFITABILITY_READ), true);
 assert.equal(hasBusinessPermission("FINANZAS", P.PROFITABILITY_READ), true);
 assert.equal(hasBusinessPermission("VENTAS", P.PROFITABILITY_READ), false);
+assert.equal(hasBusinessPermission("ADMIN", P.PROFITABILITY_READ), false, "SPEC 042: ADMIN no ve ganancia");
 
 const vite = await createServer({
   appType: "custom",
@@ -85,7 +87,14 @@ try {
   console.log("OK UI margen: perfil autorizado ve el bloque completo de productos");
 
   assert.equal(render(sale(), "VENTAS"), "");
-  console.log("OK UI margen: perfil sin profitability.read no renderiza el bloque");
+  assert.equal(render(sale(), "ADMIN"), "", "SPEC 042: ADMIN no ve el panel de ganancia");
+  assert.equal(render(sale(), {role: "ADMIN"}), "", "tampoco con el negocio activo como objeto");
+  for (const role of ["OWNER", "FINANZAS"]) {
+    const visible = render(sale(), role);
+    assert.match(visible, /Ganancia en productos/, `${role} ve el panel`);
+    assert.match(visible, /<dt>Costo de compra<\/dt>/, `${role} ve el costo de compra`);
+  }
+  console.log("OK UI margen: perfil sin profitability.read (VENTAS, ADMIN) no renderiza el bloque; OWNER y FINANZAS sí");
 
   const discounted = render(sale({
     descuento: 300,
