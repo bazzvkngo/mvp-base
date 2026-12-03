@@ -127,6 +127,11 @@ const {
   crearVentaDesdeCotizacionHandler,
   crearVentaHandler,
 } = require("./salePersistence");
+const {
+  confirmarVentaSecretariaHandler,
+  listarVentasSecretariaHandler,
+  obtenerVentaSecretariaHandler,
+} = require("./secretariaSales");
 const { sendQuoteEmailHandler } = require("./quoteEmail");
 const { sendPurchaseOrderEmailHandler } = require("./purchaseOrderEmail");
 const {
@@ -2349,6 +2354,22 @@ exports.cancelarVentaBorrador = onCall(
 exports.cancelarVenta = onCall(
   {maxInstances: 20, memory: "256MiB", region: DEFAULT_FUNCTION_REGION, timeoutSeconds: 30},
   async (request) => cancelarVentaBorradorHandler(request, salePersistenceDependencies)
+);
+
+// Ventas de SECRETARIA: únicos callables que admiten ese rol; todos devuelven solo una lista blanca de campos.
+exports.listarVentasSecretaria = onCall(
+  {maxInstances: 10, memory: "256MiB", region: DEFAULT_FUNCTION_REGION, timeoutSeconds: 30},
+  async (request) => listarVentasSecretariaHandler(request, salePersistenceDependencies)
+);
+
+exports.obtenerVentaSecretaria = onCall(
+  {maxInstances: 10, memory: "256MiB", region: DEFAULT_FUNCTION_REGION, timeoutSeconds: 30},
+  async (request) => obtenerVentaSecretariaHandler(request, salePersistenceDependencies)
+);
+
+exports.confirmarVentaSecretaria = onCall(
+  {maxInstances: 10, memory: "256MiB", region: DEFAULT_FUNCTION_REGION, timeoutSeconds: 30},
+  async (request) => confirmarVentaSecretariaHandler(request, salePersistenceDependencies)
 );
 
 const clientPersistenceDependencies = {

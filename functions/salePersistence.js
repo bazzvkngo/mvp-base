@@ -18,6 +18,8 @@ const VAT_RATE = 0.19;
 const {SALES_WRITE_ROLES: WRITE_ROLES} = require("./rbac");
 const TYPES = new Set(["producto", "servicio", "actividad"]);
 const DOCUMENT_TYPES = new Set(["factura", "boleta", "otro", "sin_documento"]);
+// Largos máximos de los campos de documento: los comparten input() (crear/actualizar borrador) y la confirmación de SECRETARIA.
+const SALE_DOCUMENT_TEXT_LIMITS = Object.freeze({numeroDocumento: 120, condicionesPago: 2000, observaciones: 4000});
 const MAXIMUM_AMOUNT_MESSAGE = "El monto de la venta supera el máximo permitido.";
 
 function fail(HttpsError, code, message) { throw new HttpsError(code, message); }
@@ -110,8 +112,31 @@ function input(raw, HttpsError) {
     fechaVenta: date(raw.fechaVenta, "La fecha de venta", HttpsError, true),
     fechaDocumento: date(raw.fechaDocumento, "La fecha del documento", HttpsError),
     tipoDocumento: DOCUMENT_TYPES.has(raw.tipoDocumento) ? raw.tipoDocumento : "sin_documento",
-    numeroDocumento: text(raw.numeroDocumento, 120), condicionesPago: text(raw.condicionesPago, 2000), observaciones: text(raw.observaciones, 4000),
+    numeroDocumento: text(raw.numeroDocumento, SALE_DOCUMENT_TEXT_LIMITS.numeroDocumento), condicionesPago: text(raw.condicionesPago, SALE_DOCUMENT_TEXT_LIMITS.condicionesPago), observaciones: text(raw.observaciones, SALE_DOCUMENT_TEXT_LIMITS.observaciones),
   };
+}
+// Campos de documento que SECRETARIA puede informar al confirmar. Mismos valores permitidos y largos que input(), pero un
+// valor fuera de rango se rechaza (input() lo coacciona o lo recorta en silencio). Solo devuelve los campos presentes.
+function saleDocumentFieldsInput(raw, HttpsError) {
+  const fields = {};
+  if (raw.tipoDocumento !== undefined) {
+    if (typeof raw.tipoDocumento !== "string" || !DOCUMENT_TYPES.has(raw.tipoDocumento)) fail(HttpsError, "invalid-argument", "El tipo de documento no es válido.");
+    fields.tipoDocumento = raw.tipoDocumento;
+  }
+  if (raw.fechaDocumento !== undefined) {
+    if (typeof raw.fechaDocumento !== "string") fail(HttpsError, "invalid-argument", "La fecha del documento no es válida.");
+    const value = raw.fechaDocumento.trim();
+    if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) fail(HttpsError, "invalid-argument", "La fecha del documento no es válida.");
+    fields.fechaDocumento = value;
+  }
+  for (const [name, limit] of Object.entries(SALE_DOCUMENT_TEXT_LIMITS)) {
+    if (raw[name] === undefined) continue;
+    if (typeof raw[name] !== "string") fail(HttpsError, "invalid-argument", `El campo ${name} no es válido.`);
+    const value = text(raw[name], limit + 1);
+    if (value.length > limit) fail(HttpsError, "invalid-argument", `El campo ${name} admite hasta ${limit} caracteres.`);
+    fields[name] = value;
+  }
+  return fields;
 }
 function client(snapshot, businessId, clientId, HttpsError) {
   if (!snapshot.exists) fail(HttpsError, "not-found", "No se encontró el cliente.");
@@ -153,7 +178,7 @@ function totals(items, HttpsError, {descuentoGeneral = 0, afectaIva = true, tasa
   return {subtotal, descuentoItems, descuento, descuentoTotal, neto, afectaIva, tasaIva: effectiveTaxRate, iva, total};
 }
 function hash(value) { return createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
-async function access(request, dependencies) { return dependencies.requireBusinessAccess(request, {db: dependencies.db, HttpsError: dependencies.HttpsError}, {roles: WRITE_ROLES, requiresVerifiedBusiness: true}); }
+async function access(request, dependencies, roles = WRITE_ROLES) { return dependencies.requireBusinessAccess(request, {db: dependencies.db, HttpsError: dependencies.HttpsError}, {roles, requiresVerifiedBusiness: true}); }
 function formatNumber(year, sequence) { return `VTA-${year}-${String(sequence).padStart(4, "0")}`; }
 function baseStored({businessId, uid, ventaId, numero, sequence, now, normalized, clienteSnapshot, items, localization, empresaSnapshot, origin = {}, timestamp, HttpsError}) {
   const location = localization || adaptDocumentLocalization({});
@@ -573,17 +598,25 @@ async function actualizarVentaBorradorHandler(request, dependencies) {
   });
 }
 
-async function confirmarVentaHandler(request, dependencies) {
-  const {db, FieldValue, HttpsError} = dependencies; const context = await access(request, dependencies); const {uid, businessId, businessRef} = context;
+// `options` (opcional; sin él el comportamiento y la respuesta son los de siempre) lo usa la confirmación de SECRETARIA:
+//   roles: reemplaza SALES_WRITE_ROLES; inspectSale(sale, {replay}): puede rechazar la venta antes de cualquier cambio;
+//   prepareSale(sale, context): devuelve campos que se guardan junto con la confirmación (misma transacción);
+//   mapResponse(respuesta): transforma lo que se devuelve en cada camino de retorno.
+async function confirmarVentaHandler(request, dependencies, options = {}) {
+  const {db, FieldValue, HttpsError} = dependencies; const context = await access(request, dependencies, options.roles || WRITE_ROLES); const {uid, businessId, businessRef} = context;
+  const respond = options.mapResponse || ((response) => response);
   const ventaId = id(request?.data?.ventaId, "La venta", HttpsError); const reqId = requestId(request?.data?.requestId, HttpsError);
   const saleRef = businessRef.collection("ventas").doc(ventaId); const requestRef = businessRef.collection("saleConfirmRequests").doc(reqId);
   return transactionRetry(db, async (transaction) => {
     const previousRequest = await transaction.get(requestRef);
-    if (previousRequest.exists) { const data = previousRequest.data() || {}; if (data.uidUsuario !== uid || data.ventaId !== ventaId) fail(HttpsError, "already-exists", "La solicitud ya fue usada para otra venta."); const existing = await transaction.get(saleRef); return {venta: {id: existing.id, ...existing.data()}, requestId: reqId, idempotent: true, productosActualizados: Number(data.productosActualizados || 0)}; }
-    const saleSnapshot = await transaction.get(saleRef); if (!saleSnapshot.exists) fail(HttpsError, "not-found", "No se encontró la venta."); const sale = saleSnapshot.data() || {};
+    if (previousRequest.exists) { const data = previousRequest.data() || {}; if (data.uidUsuario !== uid || data.ventaId !== ventaId) fail(HttpsError, "already-exists", "La solicitud ya fue usada para otra venta."); const existing = await transaction.get(saleRef); if (options.inspectSale) options.inspectSale(existing.data() || {}, {replay: true}); return respond({venta: {id: existing.id, ...existing.data()}, requestId: reqId, idempotent: true, productosActualizados: Number(data.productosActualizados || 0)}); }
+    const saleSnapshot = await transaction.get(saleRef); if (!saleSnapshot.exists) fail(HttpsError, "not-found", "No se encontró la venta."); let sale = saleSnapshot.data() || {};
     if (sale.negocioId !== businessId) fail(HttpsError, "permission-denied", "No puedes confirmar esta venta.");
-    if (sale.estado === "confirmada" || sale.stockAplicado === true) { transaction.set(requestRef, {negocioId: businessId, ventaId, uidUsuario: uid, productosActualizados: 0, creadoEn: FieldValue.serverTimestamp()}); return {venta: {id: ventaId, ...sale}, requestId: reqId, idempotent: true, productosActualizados: 0}; }
+    if (options.inspectSale) options.inspectSale(sale, {replay: false});
+    if (sale.estado === "confirmada" || sale.stockAplicado === true) { transaction.set(requestRef, {negocioId: businessId, ventaId, uidUsuario: uid, productosActualizados: 0, creadoEn: FieldValue.serverTimestamp()}); return respond({venta: {id: ventaId, ...sale}, requestId: reqId, idempotent: true, productosActualizados: 0}); }
     if (sale.estado !== "borrador") fail(HttpsError, "failed-precondition", "La venta no puede confirmarse.");
+    const preparedFields = options.prepareSale ? options.prepareSale(sale, context) : null;
+    if (preparedFields) sale = {...sale, ...preparedFields};
     const workRef = sale.trabajoId ? businessRef.collection("trabajos").doc(id(sale.trabajoId, "El proyecto", HttpsError)) : null;
     if (workRef) linkedWorkFields(await transaction.get(workRef), businessId, HttpsError);
     const lines = Array.isArray(sale.items) ? sale.items : []; const productLines = lines.filter((line) => line.tipoItem === "producto"); const toValidate = sale.cotizacionId ? productLines : lines;
@@ -623,7 +656,7 @@ async function confirmarVentaHandler(request, dependencies) {
       });
       transaction.update(itemRefs[index], {stock: running.stock, ...inventoryEconomicFields(running, timestamp), actualizadoEn: timestamp, actualizadoPorUid: uid});
     });
-    const update = {estado: "confirmada", efectosInventario, stockAplicado: true, stockAplicadoAt: timestamp, confirmadoPorUid: uid, confirmedAt: timestamp, actualizadoPorUid: uid, updatedAt: timestamp}; transaction.update(saleRef, update);
+    const update = {...(preparedFields || {}), estado: "confirmada", efectosInventario, stockAplicado: true, stockAplicadoAt: timestamp, confirmadoPorUid: uid, confirmedAt: timestamp, actualizadoPorUid: uid, updatedAt: timestamp}; transaction.update(saleRef, update);
     const eventActor = {nombre: text(context.membership?.nombre || context.membership?.correo, 200) || "Persona del equipo", correo: text(context.membership?.correo, 240)};
     // SPEC 020 §7/§12: cierre atómico de cada adicional referenciado, junto a
     // writeSaleConfirmationEvent (mismo punto ya existente donde
@@ -643,7 +676,7 @@ async function confirmarVentaHandler(request, dependencies) {
     });
     if (workRef) writeSaleConfirmationEvent(transaction, workRef, {actor: eventActor, actorUid: uid, businessId, currency: sale.moneda, quoteNumber: sale.cotizacionNumero, saleId: ventaId, saleNumber: sale.numero, timestamp, total: sale.total});
     transaction.set(requestRef, {negocioId: businessId, ventaId, uidUsuario: uid, productosActualizados: productLines.length, creadoEn: timestamp});
-    return {venta: {id: ventaId, ...sale, ...update, confirmedAt: null, updatedAt: null}, requestId: reqId, idempotent: false, productosActualizados: productLines.length};
+    return respond({venta: {id: ventaId, ...sale, ...update, confirmedAt: null, updatedAt: null}, requestId: reqId, idempotent: false, productosActualizados: productLines.length});
   });
 }
 
@@ -875,4 +908,4 @@ async function cancelarVentaBorradorHandler(request, dependencies) {
   });
 }
 
-module.exports = {actualizarVentaBorradorHandler, cancelarVentaBorradorHandler, confirmarVentaHandler, crearVentaDesdeCotizacionHandler, crearVentaHandler, createConfirmedSaleFromQuoteInTransaction, formatSaleNumber: formatNumber, normalizeSaleInput: input, calculateSaleTotals: totals, storedSaleLine: storedLine, assertSaleAmountDecimals: assertAmountDecimals, clientSnapshotFromDocument: client, quoteClientSnapshot};
+module.exports = {actualizarVentaBorradorHandler, cancelarVentaBorradorHandler, confirmarVentaHandler, crearVentaDesdeCotizacionHandler, crearVentaHandler, createConfirmedSaleFromQuoteInTransaction, formatSaleNumber: formatNumber, normalizeSaleInput: input, calculateSaleTotals: totals, storedSaleLine: storedLine, assertSaleAmountDecimals: assertAmountDecimals, clientSnapshotFromDocument: client, quoteClientSnapshot, saleDocumentFieldsInput, SALE_DOCUMENT_TEXT_LIMITS, SALE_DOCUMENT_TYPES: DOCUMENT_TYPES};
