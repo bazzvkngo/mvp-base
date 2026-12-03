@@ -158,7 +158,7 @@ async function listarMiembrosNegocioHandler(
     [snapshot.id, snapshot.data() || {}]
   ));
   const roleOrder = {
-    OWNER: 0, ADMIN: 1, VENTAS: 2, COMPRAS: 3, TECNICO: 4, FINANZAS: 5, MEMBER: 6,
+    OWNER: 0, ADMIN: 1, VENTAS: 2, COMPRAS: 3, TECNICO: 4, FINANZAS: 5, MEMBER: 6, SECRETARIA: 7,
   };
   const members = memberships
     .map((snapshot) => {

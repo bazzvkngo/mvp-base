@@ -9,6 +9,7 @@ export const BUSINESS_ROLES = Object.freeze([
   "TECNICO",
   "FINANZAS",
   "MEMBER",
+  "SECRETARIA",
 ]);
 
 export const ASSIGNABLE_BUSINESS_ROLES = Object.freeze([
@@ -18,6 +19,7 @@ export const ASSIGNABLE_BUSINESS_ROLES = Object.freeze([
   "TECNICO",
   "FINANZAS",
   "MEMBER",
+  "SECRETARIA",
 ]);
 
 export const BUSINESS_ROLE_LABELS = Object.freeze({
@@ -28,6 +30,7 @@ export const BUSINESS_ROLE_LABELS = Object.freeze({
   TECNICO: "Técnico",
   FINANZAS: "Finanzas",
   MEMBER: "Colaborador",
+  SECRETARIA: "Secretaria",
 });
 
 export const BUSINESS_MODULES = Object.freeze([
@@ -123,6 +126,8 @@ const permissionsByRole = Object.freeze({
     P.REPORTS_READ, P.FINANCE_READ,
     P.REFERENCES_READ, P.PRICING_READ, P.COMPANY_READ, P.MEMBERS_READ,
     P.ACCOUNT_READ],
+  // SECRETARIA: etapa 1, sin acceso a datos del negocio. Solo el inicio y su cuenta.
+  SECRETARIA: [P.DASHBOARD_READ, P.ACCOUNT_READ],
 });
 
 const permissionsByModule = Object.freeze({
@@ -283,6 +288,8 @@ function resolveDefaultBusinessPath(access) {
   if (normalizedRole === "VENTAS") return "/cotizaciones";
   if (normalizedRole === "COMPRAS") return "/ordenes-compra";
   if (normalizedRole === "TECNICO") return "/trabajos";
+  // SECRETARIA aún no tiene módulos: aterriza en su cuenta.
+  if (normalizedRole === "SECRETARIA") return "/cuenta";
   return "/cotizaciones";
 }
 

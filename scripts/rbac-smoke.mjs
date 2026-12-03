@@ -21,16 +21,73 @@ const {crearVentaHandler} = require("../functions/salePersistence.js");
 const {crearCompraHandler} = require("../functions/purchasePersistence.js");
 const {obtenerBalanceTrabajoHandler} = require("../functions/workBalance.js");
 
-assert.deepEqual(ASSIGNABLE_BUSINESS_ROLES, ["ADMIN", "VENTAS", "COMPRAS", "TECNICO", "FINANZAS", "MEMBER"]);
+assert.deepEqual(ASSIGNABLE_BUSINESS_ROLES, ["ADMIN", "VENTAS", "COMPRAS", "TECNICO", "FINANZAS", "MEMBER", "SECRETARIA"]);
 assert.ok(BUSINESS_ROLES.includes("MEMBER"));
 assert.ok(ASSIGNABLE_BUSINESS_ROLES.includes("MEMBER"));
 assert.ok(!BUSINESS_ROLES.includes("PLATFORM_SUPERADMIN"));
 assert.deepEqual(backendRbac.BUSINESS_ROLES, BUSINESS_ROLES);
+assert.deepEqual(backendRbac.ASSIGNABLE_BUSINESS_ROLES, ASSIGNABLE_BUSINESS_ROLES);
 assert.equal(Object.hasOwn(backendRbac, "TALLER_MANAGEMENT_ROLES"), false);
 assert.equal(Object.hasOwn(backendRbac, "TALLER_CREATION_ROLES"), false);
 assert.deepEqual(tallerRbac.TALLER_MANAGEMENT_ROLES, ["OWNER", "ADMIN"]);
 assert.deepEqual(tallerRbac.TALLER_CREATION_ROLES, ["OWNER", "ADMIN", "TECNICO"]);
 console.log("OK RBAC: perfiles predefinidos compatibles y Colaborador asignable");
+
+// SECRETARIA (etapa 1): existe como rol y se puede invitar, pero no tiene acceso a datos del negocio.
+{
+  const {BUSINESS_ROLE_LABELS} = await import("../src/domain/rbac.mjs");
+  const legacyRoles = ["OWNER", "ADMIN", "VENTAS", "COMPRAS", "TECNICO", "FINANZAS", "MEMBER"];
+  assert.ok(BUSINESS_ROLES.includes("SECRETARIA") && ASSIGNABLE_BUSINESS_ROLES.includes("SECRETARIA"));
+  assert.equal(BUSINESS_ROLE_LABELS.SECRETARIA, "Secretaria");
+  assert.equal(normalizeBusinessRole(" secretaria "), "SECRETARIA");
+  // Solo inicio y cuenta: ningún otro permiso, ni de lectura ni de escritura ni de costos.
+  const granted = Object.values(BUSINESS_PERMISSIONS).filter((permission) => hasBusinessPermission("SECRETARIA", permission)).sort();
+  assert.deepEqual(granted, [BUSINESS_PERMISSIONS.ACCOUNT_READ, BUSINESS_PERMISSIONS.DASHBOARD_READ].sort());
+  for (const path of ["/clientes", "/cotizaciones", "/ventas", "/inventario", "/compras", "/trabajos", "/reportes", "/finanzas", "/empleados", "/empresa", "/taller"]) {
+    assert.equal(canAccessBusinessPath("SECRETARIA", path), false, `SECRETARIA no debe abrir ${path}`);
+  }
+  assert.equal(getDefaultBusinessPath("SECRETARIA"), "/cuenta");
+  // Ningún grupo *_ROLES del backend (escritura, balance, taller, valor por defecto de acceso a datos) la incluye.
+  const groups = Object.entries(backendRbac).filter(([name, value]) =>
+    name.endsWith("_ROLES") && !["BUSINESS_ROLES", "ASSIGNABLE_BUSINESS_ROLES"].includes(name) && Array.isArray(value));
+  assert.ok(groups.length >= 8, "debe haber grupos *_ROLES que revisar");
+  for (const [name, roles] of groups) assert.equal(roles.includes("SECRETARIA"), false, `${name} no debe incluir SECRETARIA`);
+  for (const [name, roles] of Object.entries(tallerRbac).filter(([key, value]) => key.endsWith("_ROLES") && Array.isArray(value))) {
+    assert.equal(roles.includes("SECRETARIA"), false, `taller ${name} no debe incluir SECRETARIA`);
+  }
+  // El valor por defecto de requireBusinessAccess es una lista explícita de los 7 roles actuales.
+  assert.deepEqual(backendRbac.ROLES_CON_ACCESO_A_DATOS_DEL_NEGOCIO, legacyRoles);
+  assert.equal(backendRbac.ROLES_CON_ACCESO_A_DATOS_DEL_NEGOCIO.includes("SECRETARIA"), false, "SECRETARIA no puede estar en el acceso por defecto a datos del negocio");
+  // Una llamada sin lista de roles rechaza a SECRETARIA y sigue admitiendo a los roles actuales.
+  const {requireBusinessAccess, setActiveBusinessHandler} = require("../functions/businessOnboarding.js");
+  class FakeHttpsError extends Error {constructor(code, message) {super(message); this.code = code;}}
+  const fakeDb = (rol) => {
+    const docs = {
+      "usuarios/u1": {},
+      "negocios/b1": {estado: "activo"},
+      "membresias/b1__u1": {uid: "u1", negocioId: "b1", estado: "activo", rol},
+    };
+    const snapshot = (path) => ({id: path.split("/").pop(), exists: path in docs, data: () => docs[path]});
+    const reference = (path) => ({
+      get: async () => snapshot(path),
+      set: async (value) => { docs[path] = {...(docs[path] || {}), ...value}; },
+      collection: (name) => ({doc: (id) => reference(`${path}/${name}/${id}`)}),
+    });
+    return {collection: (name) => ({doc: (id) => reference(`${name}/${id}`)}), docs};
+  };
+  const request = {auth: {uid: "u1"}, data: {businessId: "b1"}};
+  const callWithoutRoles = (rol) => requireBusinessAccess(request, {db: fakeDb(rol), HttpsError: FakeHttpsError});
+  await assert.rejects(() => callWithoutRoles("SECRETARIA"), (error) => error.code === "permission-denied");
+  for (const role of legacyRoles) assert.equal((await callWithoutRoles(role)).membership.rol, role);
+  // Con roles explícitos que la listan (como setActiveBusinessHandler) sí pasa: solo fija el negocio activo.
+  const explicit = await requireBusinessAccess(request, {db: fakeDb("SECRETARIA"), HttpsError: FakeHttpsError}, {roles: BUSINESS_ROLES});
+  assert.equal(explicit.membership.rol, "SECRETARIA");
+  const activeDb = fakeDb("SECRETARIA");
+  const activeResult = await setActiveBusinessHandler(request, {db: activeDb, HttpsError: FakeHttpsError, FieldValue: {serverTimestamp: () => "ts"}}).catch((error) => error);
+  assert.notEqual(activeResult?.code, "permission-denied", "SECRETARIA debe poder fijar el negocio activo");
+  assert.equal(activeDb.docs["usuarios/u1"].negocioActivoId, "b1");
+}
+console.log("OK RBAC: SECRETARIA sin acceso a datos y valor por defecto de requireBusinessAccess sin ella");
 
 const P = BUSINESS_PERMISSIONS;
 assert.deepEqual(
@@ -95,7 +152,8 @@ assert.match(inventorySource, /\{showCosts && <Detail label="Costo promedio neto
   assert.equal(canViewWorkProfitability("TECNICO"), false);
   assert.match(inventorySource, /const showAmounts = !\["TECNICO", "MEMBER"\]\.includes\(normalizeBusinessRole\(role\)\);/, "Inventario: TECNICO y MEMBER no ven montos");
   assert.equal(/canViewWorkProfitability/.test(inventorySource), false, "Inventario ya no depende de la regla de Proyectos y trabajos");
-  const inventoryAmountRoles = BUSINESS_ROLES.filter((role) => !["TECNICO", "MEMBER"].includes(normalizeBusinessRole(role))).sort();
+  // Solo cuentan los roles que abren Inventario (INVENTORY_READ); SECRETARIA no entra.
+  const inventoryAmountRoles = BUSINESS_ROLES.filter((role) => hasBusinessPermission(role, P.INVENTORY_READ) && !["TECNICO", "MEMBER"].includes(normalizeBusinessRole(role))).sort();
   assert.deepEqual(inventoryAmountRoles, ["ADMIN", "COMPRAS", "FINANZAS", "OWNER", "VENTAS"], "Inventario muestra montos a OWNER, ADMIN, FINANZAS, VENTAS y COMPRAS");
 }
 assert.equal(/\{showCosts && adapted\.tipoItem === "producto" && <AcquisitionHistory/.test(inventorySource), false);

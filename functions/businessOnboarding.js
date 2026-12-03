@@ -20,7 +20,7 @@ const {
 } = require("./businessOperations");
 const { legalAcceptanceState } = require("./legalAcceptance");
 
-const {BUSINESS_ROLES} = require("./rbac");
+const {BUSINESS_ROLES, ROLES_CON_ACCESO_A_DATOS_DEL_NEGOCIO} = require("./rbac");
 const {assertBusinessModuleEnabled} = require("./moduleAccess");
 const {normalizeEnabledModules} = require("./verticalModules");
 const {categoryModulesPatch, modulesForCategory} = require("./categoryModules");
@@ -652,7 +652,7 @@ async function requireBusinessAccess(
   request,
   { db, HttpsError },
   {
-    roles = BUSINESS_ROLES,
+    roles = ROLES_CON_ACCESO_A_DATOS_DEL_NEGOCIO,
     requiresVerifiedBusiness = false,
     moduleId = "",
     requiredVerticalModule = "",
@@ -1455,7 +1455,13 @@ async function setActiveBusinessHandler(
   request,
   { db, HttpsError, FieldValue }
 ) {
-  const context = await requireBusinessAccess(request, { db, HttpsError });
+  // Solo fija el negocio activo (contexto de navegación, no autorización): admite a todo
+  // rol de membresía, incluido SECRETARIA, que no está en el valor por defecto.
+  const context = await requireBusinessAccess(
+    request,
+    { db, HttpsError },
+    { roles: BUSINESS_ROLES }
+  );
   const userRef = db.collection("usuarios").doc(context.uid);
   await userRef.set(
     {

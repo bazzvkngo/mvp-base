@@ -12,6 +12,10 @@ const {
   assertFreshTallerAccess,
 } = require("./tallerAccess");
 const {ASSIGNABLE_BUSINESS_ROLES} = require("./rbac");
+// SECRETARIA es asignable como miembro del negocio, pero no es responsable de ejecuciones de una OT.
+const WORK_ORDER_ASSIGNABLE_ROLES = Object.freeze(
+  ASSIGNABLE_BUSINESS_ROLES.filter((role) => role !== "SECRETARIA")
+);
 const {adaptDocumentAmountDecimals, currencyAmountDecimals} = require("./localization");
 const {isMoneyAmount, roundMoney} = require("./money");
 const {
@@ -459,7 +463,7 @@ function assertDiagnosisRevision(record, expected, HttpsError, label = "diagnós
 function assertAssignableMember(snapshot, businessId, uid, HttpsError) {
   const member = snapshot.data() || {};
   if (!snapshot.exists || snapshot.id !== `${businessId}__${uid}` || member.negocioId !== businessId ||
-      member.uid !== uid || member.estado !== "activo" || !ASSIGNABLE_BUSINESS_ROLES.includes(member.rol)) {
+      member.uid !== uid || member.estado !== "activo" || !WORK_ORDER_ASSIGNABLE_ROLES.includes(member.rol)) {
     fail(HttpsError, "failed-precondition", "Selecciona un responsable asignable y activo del negocio.");
   }
 }
@@ -514,7 +518,7 @@ async function listarPersonasAsignablesTallerHandler(request, dependencies) {
   const members = snapshot.docs.filter((item) => {
     const member = item.data() || {};
     return member.estado === "activo" &&
-      (ASSIGNABLE_BUSINESS_ROLES.includes(member.rol) || TALLER_OPERATION_ROLES.includes(member.rol)) &&
+      (WORK_ORDER_ASSIGNABLE_ROLES.includes(member.rol) || TALLER_OPERATION_ROLES.includes(member.rol)) &&
       item.id === `${context.businessId}__${member.uid}`;
   }).map((item) => item.data());
   const identities = [];
@@ -537,7 +541,7 @@ async function listarPersonasAsignablesTallerHandler(request, dependencies) {
   const byName = (left, right) => left.nombre.localeCompare(right.nombre, "es-CL");
   const publicIdentity = ({uid, nombre}) => ({uid, nombre});
   return {
-    personas: identities.filter((person) => ASSIGNABLE_BUSINESS_ROLES.includes(person.rol))
+    personas: identities.filter((person) => WORK_ORDER_ASSIGNABLE_ROLES.includes(person.rol))
       .sort(byName).map(publicIdentity),
     actores: identities.filter((person) => TALLER_OPERATION_ROLES.includes(person.rol))
       .sort(byName).map(publicIdentity),
