@@ -1,6 +1,7 @@
 "use strict";
 
 const {importVeterinaryModel} = require("./veterinaryModels");
+const {veterinaryScheduleRefs, readVeterinarySchedule, queryVeterinaryScheduleBookings} = require("./veterinarySchedule");
 const {enqueueVeterinaryAppointmentNotices, resolveVeterinaryAppointmentInstant} = require("./veterinaryAppointmentNotices");
 const {
   assertAssignableVeterinaryProfessional,
@@ -27,21 +28,123 @@ function requireId(value, HttpsError) {
   return value;
 }
 
-function slotRef(business, {fecha, hora}) {
-  return business.collection("cuposVeterinarios").doc(fecha + "_" + hora.replace(":", ""));
+const validProfessionalId = (uid) => typeof uid === "string" && /^[a-zA-Z0-9_-]{1,120}$/.test(uid);
+
+function slotId({fecha, hora, profesionalUid}, configured) {
+  const time = fecha + "_" + hora.replace(":", "");
+  return configured && validProfessionalId(profesionalUid) ? time + "_" + profesionalUid : time;
 }
 
-async function getSlotCandidates(appointments, {fecha, hora}) {
-  // Compatibilidad con citas anteriores a las reservas de cupo.
-  return (await appointments.where("fecha", "==", fecha).where("hora", "==", hora).get()).docs.map((doc) => doc.ref);
+function veterinaryAppointmentSlotRef(businessRef, appointment) {
+  if (!appointment || !/^\d{4}-\d{2}-\d{2}$/.test(appointment.fecha) || !/^\d{2}:\d{2}$/.test(appointment.hora)) return null;
+  const personalizedId = slotId(appointment, true);
+  return businessRef.collection("cuposVeterinarios").doc(
+      appointment.cupoId === personalizedId ? personalizedId : slotId(appointment, false),
+  );
 }
 
-function assertSlotAvailable({lock, candidates, snapshots, payload, citaId, hasSlotConflict}, HttpsError, details) {
+function overlappingProfessionalSlots(businessRef, payload, slotMinutes, dates) {
+  const dayMinutes = 24 * 60;
+  const [hours, minutes] = payload.hora.split(":").map(Number);
+  const start = hours * 60 + minutes;
+  const floor = Math.floor(start / slotMinutes) * slotMinutes;
+  const starts = floor === start ? [start] : [floor, floor + slotMinutes];
+  const twoDigits = (value) => String(value).padStart(2, "0");
+  return starts.flatMap((value) => {
+    const fecha = value < dayMinutes ? payload.fecha : dates.find((date) => date > payload.fecha);
+    if (!fecha) return [];
+    const minuteOfDay = value % dayMinutes;
+    const hora = twoDigits(Math.floor(minuteOfDay / 60)) + ":" + twoDigits(minuteOfDay % 60);
+    return [businessRef.collection("cuposVeterinarios").doc(slotId({...payload, fecha, hora}, true))];
+  });
+}
+
+async function prepareAppointmentBooking(businessRef, payload, legacySlotConflict, legacyAssignment = false) {
+  const {clinicRef, professionalRef} = veterinaryScheduleRefs(
+      businessRef, validProfessionalId(payload.profesionalUid) ? payload.profesionalUid : undefined,
+  );
+  const configured = (await clinicRef.get()).exists;
+  const {getVeterinaryScheduleSlots, getVeterinaryScheduleConflictDates, hasVeterinaryScheduleConflict, VETERINARY_SLOT_MINUTES} = configured
+    ? await importVeterinaryModel("veterinaryScheduleModel") : {};
+  const dates = getVeterinaryScheduleConflictDates?.(payload);
+  const nextSlot = businessRef.collection("cuposVeterinarios").doc(slotId(payload, configured && !legacyAssignment));
+  const extraSlots = configured && legacyAssignment
+    ? overlappingProfessionalSlots(businessRef, payload, VETERINARY_SLOT_MINUTES, dates) : [];
+  const byDate = businessRef.collection("citasVeterinarias").where("fecha", "==", payload.fecha);
+  // Las citas anteriores pueden partir fuera de la cuadrícula o carecer de reserva.
+  const candidates = configured
+    ? (await queryVeterinaryScheduleBookings(businessRef, dates.length ? dates : [payload.fecha])
+        .select("fecha", "hora", "estado").get()).docs.filter((doc) =>
+      hasVeterinaryScheduleConflict([{...doc.data(), citaId: doc.id}], payload)).map((doc) => doc.ref)
+    : legacyAssignment ? [] : (await byDate.where("hora", "==", payload.hora).get()).docs.map((doc) => doc.ref);
+  return {
+    configured, clinicRef, professionalRef, nextSlot, payload, candidates, legacyAssignment, extraSlots, getVeterinaryScheduleSlots,
+    hasSlotConflict: configured ? hasVeterinaryScheduleConflict : legacySlotConflict,
+    refs: [clinicRef, configured && !legacyAssignment ? professionalRef : null, nextSlot, ...extraSlots, ...candidates],
+  };
+}
+
+function assertAppointmentBooking(booking, snapshots, {citaId, requestedAt, HttpsError, errorField = "hora"}) {
+  const {configured, clinicRef, professionalRef, nextSlot, payload, candidates, legacyAssignment} = booking;
+  const clinic = snapshots.get(clinicRef.path);
+  const reject = (code, message, field = errorField) => {
+    throw new HttpsError(code, message, {[field]: message});
+  };
+  if (clinic.exists !== configured) reject("aborted", "Cambió el horario de la clínica. Vuelve a consultar los cupos.");
+  if (configured && !legacyAssignment) {
+    if (!professionalRef) {
+      reject("failed-precondition", "Selecciona al veterinario para consultar su horario.", errorField === "hora" ? "profesionalUid" : errorField);
+    }
+    if (!booking.getVeterinaryScheduleSlots({
+      fecha: payload.fecha,
+      clinica: readVeterinarySchedule(clinic),
+      profesional: readVeterinarySchedule(snapshots.get(professionalRef.path)),
+    }).includes(payload.hora)) {
+      reject("failed-precondition", "El horario elegido está fuera de la disponibilidad de la clínica o del veterinario.");
+    }
+    if (requestedAt) {
+      const start = resolveVeterinaryAppointmentInstant(payload);
+      if (!start || start <= requestedAt) reject("invalid-argument", "Selecciona una hora futura válida.");
+    }
+  }
+  const lockRefs = legacyAssignment ? booking.extraSlots : [nextSlot];
   const booked = candidates.map((candidate) => snapshots.get(candidate.path)).filter((item) => item.exists)
       .map((item) => ({...item.data(), citaId: item.id}));
-  if ((lock.exists && lock.get("citaId") !== citaId) || hasSlotConflict(booked, payload, citaId)) {
-    throw new HttpsError("already-exists", "Ya hay una cita en ese horario.", details);
+  if (lockRefs.some((ref) => {
+    const lock = snapshots.get(ref.path);
+    return lock.exists && lock.get("citaId") !== citaId;
+  }) || booking.hasSlotConflict(booked, payload, citaId)) {
+    reject("already-exists", "Ya hay una cita en ese horario.");
   }
+}
+
+function writeAppointmentSlot(tx, nextSlot, citaId, {oldSlot, snapshots} = {}) {
+  tx.set(nextSlot, {citaId});
+  if (oldSlot && oldSlot.path !== nextSlot.path && snapshots.get(oldSlot.path).get("citaId") === citaId) tx.delete(oldSlot);
+}
+
+async function prepareVeterinaryAppointmentReassignment(businessRef, appointment, profesionalUid, legacySlotConflict) {
+  const oldSlot = veterinaryAppointmentSlotRef(businessRef, appointment);
+  if (!oldSlot) return null;
+  if (!legacySlotConflict) {
+    ({hasVeterinaryAppointmentSlotConflict: legacySlotConflict} = await importVeterinaryModel("appointmentModel"));
+  }
+  const {fecha, hora, cupoId} = appointment;
+  const booking = await prepareAppointmentBooking(businessRef, {fecha, hora, profesionalUid},
+      legacySlotConflict, oldSlot.id !== cupoId);
+  return {...booking, oldSlot, previous: appointment, refs: [oldSlot, ...booking.refs]};
+}
+
+function applyVeterinaryAppointmentReassignment(tx, booking, snapshots, appointment, citaId, {HttpsError, FieldValue}) {
+  if (!booking) return {};
+  const {previous, oldSlot, nextSlot, configured, legacyAssignment} = booking;
+  if (["fecha", "hora", "cupoId", "profesionalUid"].some((field) => previous[field] !== appointment[field])) {
+    throw new HttpsError("aborted", "La cita cambió. Vuelve a abrirla.");
+  }
+  assertAppointmentBooking(booking, snapshots, {citaId, HttpsError, errorField: "profesionalUid"});
+  if (legacyAssignment) return {};
+  writeAppointmentSlot(tx, nextSlot, citaId, {oldSlot, snapshots});
+  return {cupoId: configured ? nextSlot.id : FieldValue.delete()};
 }
 
 function assertAppointmentPatientAndTutor({patient, tutor, businessId, tutorId}, HttpsError) {
@@ -57,7 +160,15 @@ function assertAppointmentPatientAndTutor({patient, tutor, businessId, tutorId},
   }
 }
 
-async function prepareVeterinaryControlAppointment(control, {businessRef, businessId, businessSnapshot, pacienteId, citaId, HttpsError, requestedAt}) {
+function arrivalHour(requestedAt, timeZone) {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(requestedAt);
+}
+
+async function prepareVeterinaryControlAppointment(control, {
+  businessRef, businessId, businessSnapshot, pacienteId, citaId, profesionalUid, HttpsError, requestedAt,
+}) {
   const timeZone = resolveVeterinaryAppointmentTimeZone(businessSnapshot.get("paisCodigo"));
   if (!timeZone) {
     throw new HttpsError("failed-precondition", "Configura un país con zona horaria definida para la empresa.");
@@ -93,19 +204,18 @@ async function prepareVeterinaryControlAppointment(control, {businessRef, busine
     throw new HttpsError("invalid-argument", message, {controlHora: message});
   }
 
-  const appointments = businessRef.collection("citasVeterinarias");
-  const appointmentRef = appointments.doc(citaId);
-  const nextSlot = slotRef(businessRef, payload);
-  const candidates = await getSlotCandidates(appointments, payload);
+  const appointmentRef = businessRef.collection("citasVeterinarias").doc(citaId);
+  const booking = await prepareAppointmentBooking(
+      businessRef, {...appointment, profesionalUid}, hasVeterinaryAppointmentSlotConflict,
+  );
   return {
-    appointment, appointmentRef, nextSlot, candidates, patientRef, tutorRef, requestedAt,
-    hasSlotConflict: hasVeterinaryAppointmentSlotConflict,
-    refs: [appointmentRef, nextSlot, patientRef, tutorRef, businessRef, ...candidates],
+    appointment, appointmentRef, booking, patientRef, tutorRef, requestedAt,
+    refs: [appointmentRef, patientRef, tutorRef, businessRef, ...booking.refs].filter(Boolean),
   };
 }
 
-function assertVeterinaryControlAppointmentAvailable(control, snapshots, {businessRef, businessId, HttpsError}) {
-  const {appointment, appointmentRef, nextSlot, patientRef, tutorRef, candidates, hasSlotConflict} = control;
+function assertVeterinaryControlAppointmentAvailable(control, snapshots, {businessRef, businessId, HttpsError}, professional) {
+  const {appointment, appointmentRef, booking, patientRef, tutorRef} = control;
   const currentZone = resolveVeterinaryAppointmentTimeZone(snapshots.get(businessRef.path).get("paisCodigo"));
   if (currentZone !== appointment.zonaHoraria) {
     throw new HttpsError("aborted", "Cambió la zona horaria de la empresa. Vuelve a intentar agendar el control.");
@@ -116,22 +226,28 @@ function assertVeterinaryControlAppointmentAvailable(control, snapshots, {busine
   assertAppointmentPatientAndTutor({
     patient: snapshots.get(patientRef.path), tutor: snapshots.get(tutorRef.path), businessId, tutorId: tutorRef.id,
   }, HttpsError);
-  assertSlotAvailable({
-    lock: snapshots.get(nextSlot.path), candidates, snapshots, payload: appointment,
-    citaId: appointmentRef.id, hasSlotConflict,
-  }, HttpsError, {controlHora: "Ya hay una cita en ese horario."});
+  if (booking.configured && professional.profesionalUid !== booking.payload.profesionalUid) {
+    const message = "Asigna un veterinario activo antes de agendar el control.";
+    throw new HttpsError("failed-precondition", message, {controlHora: message});
+  }
+  assertAppointmentBooking(booking, snapshots, {citaId: appointmentRef.id, HttpsError, errorField: "controlHora"});
 }
 
 function writeVeterinaryControlAppointment(tx, control, professional, {businessRef, uid, audit}) {
-  const {appointment, appointmentRef, nextSlot, requestedAt} = control;
-  tx.create(appointmentRef, {...appointment, ...professional, ...audit, creadoEn: audit.actualizadoEn, creadoPorUid: uid});
-  tx.set(nextSlot, {citaId: appointmentRef.id});
+  const {appointment, appointmentRef, booking, requestedAt} = control;
+  tx.create(appointmentRef, {
+    ...appointment, ...professional, ...audit, creadoEn: audit.actualizadoEn, creadoPorUid: uid,
+    ...(booking.configured ? {cupoId: booking.nextSlot.id} : {}),
+  });
+  writeAppointmentSlot(tx, booking.nextSlot, appointmentRef.id);
   enqueueVeterinaryAppointmentNotices(tx, businessRef, {citaId: appointmentRef.id, appointment, now: requestedAt});
 }
 
-async function guardarCitaVeterinariaHandler(request, {db, HttpsError, FieldValue, requireBusinessAccess, now = () => new Date()}) {
+async function guardarCitaVeterinariaHandler(request, {
+  db, HttpsError, FieldValue, requireBusinessAccess, now = () => new Date(), preserveObservaciones = false, publicApproval,
+}) {
   const {
-    buildVeterinaryAppointmentMutationPayload,
+    buildVeterinaryAppointmentMutationPayload, getTodayIsoDate,
     hasVeterinaryAppointmentSlotConflict,
   } = await importVeterinaryModel("appointmentModel");
   const {uid, businessId, businessRef, businessSnapshot} = await requireBusinessAccess(
@@ -139,7 +255,9 @@ async function guardarCitaVeterinariaHandler(request, {db, HttpsError, FieldValu
   );
   const {operacion, citaId, cita} = request.data;
   const requestedAt = now();
-  if (!["crear", "reprogramar", "cancelar"].includes(operacion)) {
+  const scheduleChange = ["crear", "reprogramar"].includes(operacion);
+  const terminalState = {cancelar: "cancelada", ausente: "ausente"}[operacion];
+  if (!scheduleChange && !["cancelar", "ausente", "presente", "asignarProfesional"].includes(operacion)) {
     throw new HttpsError("invalid-argument", "Selecciona una operación válida.");
   }
   const company = businessSnapshot.data();
@@ -154,19 +272,16 @@ async function guardarCitaVeterinariaHandler(request, {db, HttpsError, FieldValu
   if (operacion !== "crear" && !initial.exists) {
     throw new HttpsError("not-found", "La cita ya no está disponible.");
   }
-  const oldSlot = initialData && /^\d{4}-\d{2}-\d{2}$/.test(initialData.fecha) && /^\d{2}:\d{2}$/.test(initialData.hora) ?
-    slotRef(businessRef, initialData) : null;
+  const oldSlot = veterinaryAppointmentSlotRef(businessRef, initialData);
   let patientRef;
   let tutorRef;
   let patientId;
   let tutorId;
   let payload;
-  let nextSlot;
-  let candidates = [];
   let professionalMemberRef;
   let professionalProfileRef;
   let professionalPatch = {};
-  if (operacion !== "cancelar" && !(operacion === "crear" && initial.exists)) {
+  if (scheduleChange && !(operacion === "crear" && initial.exists)) {
     patientId = requireId(initialData?.pacienteId ?? cita?.pacienteId, HttpsError);
     patientRef = businessRef.collection("pacientesVeterinarios").doc(patientId);
     const patient = await patientRef.get();
@@ -178,60 +293,81 @@ async function guardarCitaVeterinariaHandler(request, {db, HttpsError, FieldValu
     try {
       if (!timeZone) throw new RangeError("Zona horaria ausente");
       payload = buildVeterinaryAppointmentMutationPayload(
-          {...cita, pacienteId: patientId, tutorClienteId: tutorId}, {timeZone, now: requestedAt},
+          {...cita, pacienteId: patientId, tutorClienteId: tutorId,
+            ...(preserveObservaciones ? {observaciones: initialData?.observaciones} : {})}, {timeZone, now: requestedAt},
       );
     } catch (error) {
       if (error instanceof RangeError) throw new HttpsError("failed-precondition", "Configura un país con zona horaria definida para la empresa.");
       if (!error.fieldErrors) throw error;
       throw new HttpsError("invalid-argument", Object.values(error.fieldErrors)[0], error.fieldErrors);
     }
-    nextSlot = slotRef(businessRef, payload);
-    if (cita?.profesionalUid !== undefined) {
-      if (cita.profesionalUid === "") {
-        professionalPatch = {profesionalUid: "", profesionalNombre: ""};
-      } else {
-        const professionalUid = requireId(cita.profesionalUid, HttpsError);
-        professionalMemberRef = db.doc("membresias/" + businessId + "__" + professionalUid);
-        const member = (await professionalMemberRef.get()).data();
-        professionalProfileRef = getVeterinaryProfessionalProfileRef(businessRef, member);
-        const profile = professionalProfileRef ? (await professionalProfileRef.get()).data() : undefined;
-        assertAssignableVeterinaryProfessional(member, profile, {businessId, uid: professionalUid, HttpsError});
-        professionalPatch = {
-          profesionalUid: professionalUid,
-          profesionalNombre: await getVeterinaryProfessionalDisplayName(db, professionalUid),
-        };
-      }
-    }
-    candidates = await getSlotCandidates(appointments, payload);
   }
-  const refs = [...new Map([ref, patientRef, tutorRef, nextSlot, oldSlot, professionalMemberRef, professionalProfileRef, ...candidates]
+  const changingProfessional = operacion === "asignarProfesional";
+  const suppliedProfessional = cita?.profesionalUid;
+  const selectedProfessional = (changingProfessional || (payload && suppliedProfessional !== undefined))
+    ? (payload && suppliedProfessional === "" ? "" : requireId(suppliedProfessional, HttpsError))
+    : initialData?.profesionalUid ?? "";
+  const booking = payload ? await prepareAppointmentBooking(businessRef, {
+    ...payload, zonaHoraria: timeZone, profesionalUid: selectedProfessional,
+  }, hasVeterinaryAppointmentSlotConflict) : null;
+  const reassignment = changingProfessional && oldSlot && initialData.profesionalUid !== selectedProfessional
+    ? await prepareVeterinaryAppointmentReassignment(businessRef, initialData, selectedProfessional, hasVeterinaryAppointmentSlotConflict)
+    : null;
+  if (changingProfessional || (payload && (suppliedProfessional !== undefined || (booking.configured && selectedProfessional)))) {
+    if (payload && selectedProfessional === "") {
+      professionalPatch = {profesionalUid: "", profesionalNombre: ""};
+    } else {
+      const professionalUid = requireId(selectedProfessional, HttpsError);
+      professionalMemberRef = db.doc("membresias/" + businessId + "__" + professionalUid);
+      const member = (await professionalMemberRef.get()).data();
+      professionalProfileRef = getVeterinaryProfessionalProfileRef(businessRef, member);
+      const profile = professionalProfileRef ? (await professionalProfileRef.get()).data() : undefined;
+      assertAssignableVeterinaryProfessional(member, profile, {businessId, uid: professionalUid, HttpsError});
+      professionalPatch = {
+        profesionalUid: professionalUid,
+        profesionalNombre: await getVeterinaryProfessionalDisplayName(db, professionalUid),
+      };
+    }
+  }
+  const refs = [...new Map([
+    ref, patientRef, tutorRef, oldSlot, professionalMemberRef, professionalProfileRef, ...(booking?.refs ?? []),
+    ...(reassignment?.refs ?? []), ...(publicApproval?.refs ?? []), booking ? businessRef : null,
+  ]
       .filter(Boolean).map((item) => [item.path, item])).values()];
   return db.runTransaction(async (tx) => {
     const snapshots = await tx.getAll(...refs);
     const byPath = new Map(snapshots.map((item) => [item.ref.path, item]));
     const snapshot = byPath.get(ref.path);
     const existing = snapshot.data();
+    if (publicApproval?.alreadyConfirmed(byPath)) return {citaId: id};
     if (operacion === "crear" && initial.exists && !snapshot.exists) {
       throw new HttpsError("aborted", "La cita cambió. Recarga la agenda antes de volver a intentar.");
     }
     if (operacion === "crear" && snapshot.exists) {
-      if (existing.negocioId === businessId && existing.creadoPorUid === uid) return {citaId: id};
+      if (!publicApproval && existing.negocioId === businessId && existing.creadoPorUid === uid) return {citaId: id};
       throw new HttpsError("already-exists", "Ya existe una cita con ese identificador.");
     }
     if (operacion !== "crear" && (!existing || existing.negocioId !== businessId)) {
       throw new HttpsError("not-found", "La cita ya no está disponible.");
     }
-    if (operacion === "cancelar" && existing.estado === "cancelada") return {citaId: id};
-    if (existing && !["agendada", "confirmada"].includes(existing.estado) &&
-        !(operacion === "cancelar" && existing.estado === "en_espera")) {
-      throw new HttpsError("failed-precondition", "Solo puedes cambiar citas agendadas o confirmadas.");
+    if (terminalState && existing.estado === terminalState) return {citaId: id};
+    if (operacion === "presente" && existing.estado === "en_espera" && existing.recepcion?.horaLlegada) {
+      return {citaId: id};
+    }
+    const scheduled = ["agendada", "confirmada"].includes(existing?.estado);
+    const waiting = existing?.estado === "en_espera";
+    if (operacion === "asignarProfesional" && !waiting) {
+      throw new HttpsError("failed-precondition", "Registra la llegada antes de asignar el profesional desde recepción.");
+    }
+    if (existing && !scheduled && !(waiting && ["cancelar", "asignarProfesional"].includes(operacion))) {
+      throw new HttpsError("failed-precondition", "El estado de la cita ya no admite este cambio.");
     }
 
     if (operacion !== "crear" && !snapshot.updateTime.isEqual(initial.updateTime)) {
       throw new HttpsError("aborted", "La cita cambió. Recarga la agenda antes de volver a intentar.");
     }
-    if (operacion === "cancelar" && existing.atencionId) {
-      throw new HttpsError("failed-precondition", "Cancela la orden de atención vinculada para liberar este horario.");
+    if (!scheduleChange && existing.atencionId) {
+      throw new HttpsError("failed-precondition", "Gestiona el cambio desde la orden de atención vinculada.");
     }
     if (existing?.atencionId && professionalPatch.profesionalUid !== undefined &&
         professionalPatch.profesionalUid !== existing.profesionalUid) {
@@ -239,15 +375,32 @@ async function guardarCitaVeterinariaHandler(request, {db, HttpsError, FieldValu
     }
     const oldLock = oldSlot ? byPath.get(oldSlot.path) : null;
     const audit = {actualizadoEn: FieldValue.serverTimestamp(), actualizadoPorUid: uid};
-    if (operacion === "cancelar") {
-      tx.update(ref, {...audit, estado: "cancelada"});
+    if (operacion === "ausente") {
+      const startsAt = timeZone && resolveVeterinaryAppointmentInstant({...existing, zonaHoraria: timeZone});
+      if (!startsAt || requestedAt < startsAt) {
+        throw new HttpsError("failed-precondition", "Puedes marcar ausente desde la hora programada de la cita.");
+      }
+    }
+    if (terminalState) {
+      tx.update(ref, {...audit, estado: terminalState});
       if (oldLock?.get("citaId") === id) tx.delete(oldSlot);
       return {citaId: id};
     }
-
-    const patient = byPath.get(patientRef.path);
-    const tutor = byPath.get(tutorRef.path);
-    assertAppointmentPatientAndTutor({patient, tutor, businessId, tutorId}, HttpsError);
+    if (operacion === "presente") {
+      if (!timeZone) {
+        throw new HttpsError("failed-precondition", "Configura un país con zona horaria definida para la empresa.");
+      }
+      if (!oldSlot || existing.fecha > getTodayIsoDate({now: requestedAt, timeZone})) {
+        throw new HttpsError("failed-precondition", "Puedes registrar la llegada desde el día programado de la cita.");
+      }
+      tx.update(ref, {
+        ...audit,
+        estado: "en_espera",
+        recepcion: {horaLlegada: arrivalHour(requestedAt, timeZone), recibidaEn: audit.actualizadoEn, recibidaPorUid: uid,
+          observacionesRecepcion: ""},
+      });
+      return {citaId: id};
+    }
     if (professionalMemberRef) {
       const member = byPath.get(professionalMemberRef.path).data();
       const profile = professionalProfileRef && member?.profileId === professionalProfileRef.id
@@ -257,20 +410,34 @@ async function guardarCitaVeterinariaHandler(request, {db, HttpsError, FieldValu
         businessId, uid: professionalPatch.profesionalUid, HttpsError,
       });
     }
-    assertSlotAvailable({
-      lock: byPath.get(nextSlot.path), candidates, snapshots: byPath, payload, citaId: id,
-      hasSlotConflict: hasVeterinaryAppointmentSlotConflict,
-    }, HttpsError);
-
-    const update = {...payload, ...professionalPatch, ...audit, zonaHoraria: timeZone, estado: existing?.estado ?? "agendada"};
+    if (operacion === "asignarProfesional") {
+      const slotPatch = applyVeterinaryAppointmentReassignment(tx, reassignment, byPath, existing, id, {HttpsError, FieldValue});
+      tx.update(ref, {...audit, ...professionalPatch, ...slotPatch});
+      return {citaId: id};
+    }
+    const patient = byPath.get(patientRef.path);
+    const tutor = byPath.get(tutorRef.path);
+    assertAppointmentPatientAndTutor({patient, tutor, businessId, tutorId}, HttpsError);
+    if (resolveVeterinaryAppointmentTimeZone(byPath.get(businessRef.path).get("paisCodigo")) !== timeZone) {
+      throw new HttpsError("aborted", "Cambió la zona horaria de la empresa. Vuelve a consultar los cupos.");
+    }
+    if (publicApproval && !booking.configured) {
+      throw new HttpsError("failed-precondition", "Configura el horario general antes de confirmar la solicitud.");
+    }
+    assertAppointmentBooking(booking, byPath, {citaId: id, requestedAt, HttpsError});
+    const slotPatch = booking.configured ? {cupoId: booking.nextSlot.id}
+      : existing?.cupoId ? {cupoId: FieldValue.delete()} : {};
+    const update = {
+      ...payload, ...professionalPatch, ...slotPatch, ...audit, zonaHoraria: timeZone, estado: existing?.estado ?? "agendada",
+    };
     if (operacion === "crear") {
       tx.create(ref, {...update, negocioId: businessId, creadoEn: audit.actualizadoEn, creadoPorUid: uid});
     } else {
       tx.update(ref, update);
     }
     enqueueVeterinaryAppointmentNotices(tx, businessRef, {citaId: id, previous: existing, appointment: update, now: requestedAt});
-    tx.set(nextSlot, {citaId: id});
-    if (oldSlot && oldSlot.path !== nextSlot.path && oldLock.get("citaId") === id) tx.delete(oldSlot);
+    writeAppointmentSlot(tx, booking.nextSlot, id, {oldSlot, snapshots: byPath});
+    publicApproval?.complete(tx, audit, byPath);
     return {citaId: id};
   });
 }
@@ -278,4 +445,6 @@ async function guardarCitaVeterinariaHandler(request, {db, HttpsError, FieldValu
 module.exports = {
   guardarCitaVeterinariaHandler, resolveVeterinaryAppointmentTimeZone,
   prepareVeterinaryControlAppointment, assertVeterinaryControlAppointmentAvailable, writeVeterinaryControlAppointment,
+  veterinaryAppointmentSlotRef, prepareVeterinaryAppointmentReassignment, applyVeterinaryAppointmentReassignment,
+  prepareAppointmentBooking, assertAppointmentBooking,
 };

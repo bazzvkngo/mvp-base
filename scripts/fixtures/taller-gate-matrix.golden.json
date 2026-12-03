@@ -2060,6 +2060,51 @@
     "SECRETARIA": false
    }
   },
+  "configurarHorariosVeterinarios": {
+   "capability": null,
+   "verified": true,
+   "module": "veterinaria",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": false,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "consultarDisponibilidadVeterinaria": {
+   "capability": null,
+   "verified": true,
+   "module": "veterinaria",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "gestionarAgendaPublicaVeterinaria": {
+   "capability": null,
+   "verified": true,
+   "module": "veterinaria",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
   "guardarAtencionVeterinaria": {
    "capability": null,
    "verified": true,
@@ -2087,6 +2132,21 @@
     "TECNICO": false,
     "FINANZAS": false,
     "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "operarRecepcionVeterinaria": {
+   "capability": null,
+   "verified": true,
+   "module": "veterinaria",
+   "roles": {
+    "OWNER": false,
+    "ADMIN": false,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": true,
     "SECRETARIA": false
    }
   },
@@ -2162,6 +2222,21 @@
     "TECNICO": false,
     "FINANZAS": false,
     "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "prepararPerfilesVeterinaria": {
+   "capability": null,
+   "verified": true,
+   "module": "veterinaria",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
     "SECRETARIA": false
    }
   },
@@ -2518,6 +2593,7 @@
   "cambiarEstadoEmpresaPlataforma",
   "cambiarEstadoUsuarioPlataforma",
   "cambiarModulosEmpresaPlataforma",
+  "consultarAgendaPublicaVeterinaria",
   "consultarSeguimientoTaller",
   "createAdditionalBusiness",
   "createFirstBusiness",
@@ -2539,6 +2615,7 @@
   "responderInvitacion",
   "restablecerContrasenaUsuarioPlataforma",
   "setActiveBusiness",
+  "solicitarCitaVeterinariaPublica",
   "updateBusinessProfile",
   "updatePersonalProfile"
  ]

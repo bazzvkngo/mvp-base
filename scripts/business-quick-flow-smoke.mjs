@@ -566,6 +566,18 @@ assert.deepEqual(
   "Veterinaria: el resto del menú es el de siempre"
 );
 assert.equal(vetOwner.some((section) => section.label === "Clínica veterinaria"), false);
+const receptionAccess = {role: "MEMBER", profileId: "secretaria", modules: ["veterinaria_recepcion"]};
+const receptionMenu = filterNavigationSections(buildNavigationSections(undefined, {
+  primaryModules: ["veterinaria"],
+  veterinaryScope: "secretaria",
+}), receptionAccess, getBusinessPathOptions(vetBusiness));
+const receptionOperation = sectionNamed(receptionMenu, "Operación");
+assert.deepEqual(toList(sectionNamed(receptionMenu, "Inicio")), [veterinaryHomePath]);
+assert.deepEqual(receptionOperation.items.map(({label}) => label), [
+  "Órdenes de atención", "Agenda", "Recepción veterinaria",
+]);
+assert.equal(receptionOperation.items.find(({label}) => label === "Agenda").activeWhen("/clinica-veterinaria/citas/abc"), true);
+assert.deepEqual(toList(sectionNamed(receptionMenu, "Comercial")), ["/clinica-veterinaria/ventas"]);
 
 // 5. Roles: los ítems del rubro (el panel o resumen en "Inicio", el resto en "Operación") son exactamente los que
 //    hoy muestra "Módulos" (mismos permisos).
@@ -688,7 +700,7 @@ assert.deepEqual(toList(navigationSections.find((section) => section.label === "
 
 // 9. Presentación: AppLayout usa el helper del rubro y ya no dibuja una sección destacada (sin clase ni CSS de acento).
 assert.match(appLayout, /import \{ getHiddenCorePaths, getPrimaryVerticalModules \} from "\.\.\/domain\/categoryModules\.mjs"/);
-assert.match(appLayout, /buildNavigationSections\(undefined, \{\s*primaryModules: getPrimaryVerticalModules\(negocioActivo\),\s*hiddenCorePaths: getHiddenCorePaths\(negocioActivo\),\s*\}\)/);
+assert.match(appLayout, /buildNavigationSections\(undefined, \{\s*primaryModules: getPrimaryVerticalModules\(negocioActivo\),\s*hiddenCorePaths: getHiddenCorePaths\(negocioActivo\),\s*veterinaryScope: getVeterinaryProfileScope\(negocioActivo\),/);
 assert.match(appLayout, /className="nav-section"/);
 assert.doesNotMatch(appLayout, /nav-section--primary|section\.accent|moduleId/);
 assert.doesNotMatch(navigation, /accent: true|moduleId:/, "navigation.js ya no declara una sección destacada");

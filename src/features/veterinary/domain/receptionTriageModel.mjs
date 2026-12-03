@@ -257,7 +257,8 @@ export function buildVeterinaryReceptionMutationPayload(
 
 
 export function getVeterinaryTriageFieldErrors(
-  rawData = {}
+  rawData = {},
+  {walkIn = false} = {}
 ) {
   const data =
     rawData &&
@@ -268,9 +269,10 @@ export function getVeterinaryTriageFieldErrors(
   const errors = {};
 
 
-  const citaId =
+  const idField = walkIn ? "atencionId" : "citaId";
+  const intakeId =
     normalizeText(
-      data.citaId,
+      data[idField],
       120
     );
 
@@ -313,9 +315,10 @@ export function getVeterinaryTriageFieldErrors(
     );
 
 
-  if (!citaId) {
-    errors.citaId =
-      "El triage debe estar asociado a una cita.";
+  if (!intakeId) {
+    errors[idField] = walkIn
+      ? "El triage debe estar asociado a un ingreso sin cita."
+      : "El triage debe estar asociado a una cita.";
   }
 
 
@@ -424,11 +427,13 @@ export function getVeterinaryTriageFieldErrors(
 
 
 export function buildVeterinaryTriageMutationPayload(
-  rawData = {}
+  rawData = {},
+  {walkIn = false} = {}
 ) {
   const errors =
     getVeterinaryTriageFieldErrors(
-      rawData
+      rawData,
+      {walkIn}
     );
 
 
@@ -448,10 +453,11 @@ export function buildVeterinaryTriageMutationPayload(
   }
 
 
+  const idField = walkIn ? "atencionId" : "citaId";
   return {
-    citaId:
+    [idField]:
       normalizeText(
-        rawData.citaId,
+        rawData[idField],
         120
       ),
 

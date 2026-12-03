@@ -2,12 +2,37 @@
   container-type: inline-size;
 }
 
-.veterinary-agenda-list__filters {
-  display: flex;
-  flex-wrap: wrap;
+.veterinary-agenda-calendar {
+  display: grid;
   gap: var(--space-2);
-  padding-block-end: var(--space-3);
-  border-block-end: thin solid var(--color-border-subtle);
+  inline-size: max-content;
+  max-inline-size: 100%;
+  margin-block: var(--space-3);
+}
+
+.veterinary-agenda-calendar__navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.veterinary-agenda-calendar__navigation strong {
+  text-transform: capitalize;
+}
+
+.veterinary-agenda-calendar__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--space-1);
+  text-align: center;
+}
+
+.veterinary-agenda-calendar__days > button {
+  justify-content: center;
+  padding-inline: var(--space-2);
 }
 
 .veterinary-agenda-list {

@@ -81,6 +81,29 @@ async function getVeterinaryProfessionalDisplayName(db, uid) {
   }
 }
 
+async function listAssignableVeterinaryProfessionals(db, {businessId, businessRef}) {
+  const snapshot = await db.collection("membresias").where("negocioId", "==", businessId)
+      .where("estado", "==", "activo").where("rol", "in", [...MANAGEMENT_ROLES, "MEMBER"])
+      .select("uid", "negocioId", "estado", "rol", "profileId").get();
+  const members = snapshot.docs.flatMap((doc) => {
+    const member = doc.data();
+    if (typeof member.uid !== "string" || !/^[a-zA-Z0-9_-]{1,120}$/.test(member.uid) ||
+        doc.id !== businessId + "__" + member.uid) return [];
+    return [{member, profile: getVeterinaryProfessionalProfileRef(businessRef, member)}];
+  });
+  const refs = [...new Map(members.filter(({profile}) => profile).map(({profile}) => [profile.path, profile])).values()];
+  const profiles = new Map(refs.length ? (await db.getAll(...refs)).map((doc) => [doc.ref.path, doc.data()]) : []);
+  const eligible = members.filter(({member, profile}) =>
+    canManageVeterinaryOrders(member) ||
+    (profile && canReceiveVeterinaryReferral(member, profiles.get(profile.path), {businessId, uid: member.uid})),
+  );
+  const professionals = await Promise.all(eligible.map(async ({member}) => ({
+    uid: member.uid,
+    nombre: await getVeterinaryProfessionalDisplayName(db, member.uid),
+  })));
+  return professionals.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
+
 module.exports = {
   assertAssignableVeterinaryProfessional,
   assertCurrentVeterinaryGrant,
@@ -88,5 +111,6 @@ module.exports = {
   getVeterinaryProfessionalDisplayName,
   getVeterinaryProfessionalGrantRefs,
   getVeterinaryProfessionalProfileRef,
+  listAssignableVeterinaryProfessionals,
   requireVeterinaryProfessionalAccess,
 };

@@ -67,6 +67,17 @@ assert.doesNotMatch(employeesCode, /\$\{member\.nombre\}|\{member\.nombre\}/, "n
 assert.match(employeesCode, /<TeamInvitationsPanel\b/);
 console.log("OK Empleados: Invitar usuario, mensaje neutro, errores tal cual e identidad compartida");
 
+// Veterinaria: los perfiles se preparan al entrar en Empleados para que el
+// selector funcione incluso si la persona abre Invitar usuario directamente.
+assert.match(memberService, /call\("prepararPerfilesVeterinaria", \{businessId\}/);
+assert.match(employeesCode, /const canPrepareVeterinaryProfiles = canManage && veterinaryProfilesEnabled;/);
+assert.match(employeesCode, /if \(canPrepareVeterinaryProfiles\) \{[\s\S]*?await prepararPerfilesVeterinaria\(businessId\)[\s\S]*?await listarPerfilesEmpleados\(businessId\)/);
+assert.match(employeesCode, /useEffect\(\(\) => \{ loadData\(\); \}, \[loadData\]\)/);
+assert.match(employeesCode, /<optgroup label="Perfiles de Veterinaria">/);
+assert.match(employeesCode, /<MemberActions [^>]*profiles=\{assignableCustomProfiles\} veterinaryProfiles=\{veterinaryProfiles\}/);
+assert.match(employeesCode, /<ProfileOptions profiles=\{assignableCustomProfiles\} veterinaryProfiles=\{veterinaryProfiles\}/);
+console.log("OK Empleados: los perfiles de Veterinaria se preparan al entrar y se ofrecen al invitar o editar");
+
 // --- Centro de notificaciones, espera y onboarding ---
 assert.match(bellSource, /useMyInvitations\(/);
 assert.match(bellSource, /respond\(invitation, "aceptar"\)/, "el centro acepta");

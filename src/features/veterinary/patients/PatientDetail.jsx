@@ -50,6 +50,7 @@ export default function PatientDetail({
   loading = false,
   error = "",
   canMutate = false,
+  administrative = false,
   showTutor = true,
   showClinicalActivity = true,
   showHistory = showClinicalActivity,
@@ -64,13 +65,13 @@ export default function PatientDetail({
   const patientId = patient?.id;
   const [photoResult, setPhotoResult] = useState(null);
   useEffect(() => {
-    if (!canMutate || !businessId || !patientId) return undefined;
+    if (administrative || !canMutate || !businessId || !patientId) return undefined;
     let active = true;
     getVeterinaryPatientProfilePhoto(businessId, patientId)
       .then((photo) => { if (active) setPhotoResult({businessId, patientId, photo}); })
       .catch(() => { if (active) setPhotoResult({businessId, patientId, photo: null}); });
     return () => { active = false; };
-  }, [businessId, canMutate, patientId]);
+  }, [administrative, businessId, canMutate, patientId]);
 
   if (loading) {
     return (
@@ -129,7 +130,7 @@ export default function PatientDetail({
               <VeterinaryPatientAvatar photo={profilePhoto} alt={"Foto de perfil de " + (patient.nombre || "la mascota")} />
               <div>
                 <p className="veterinary-patient-eyebrow">
-                  Ficha integral del paciente
+                  {administrative ? "Ficha administrativa del paciente" : "Ficha integral del paciente"}
                 </p>
 
                 <h1 className="erp-page-header__title">
@@ -157,7 +158,7 @@ export default function PatientDetail({
 
         </div>
 
-        {canMutate && (
+        {canMutate && !administrative && (
           <Button
             type="button"
             icon={Pencil}
@@ -266,33 +267,30 @@ export default function PatientDetail({
                   </dd>
                 </div>
 
-                <div>
-                  <dt>Identificación</dt>
-                  <dd>
-                    {tutor.identificadorFiscalValor ||
-                      tutor.rut ||
-                      "No registrada"}
-                  </dd>
-                </div>
-
-                <div>
-                  <dt>Teléfono</dt>
-                  <dd>{tutor.telefono || "No registrado"}</dd>
-                </div>
-
-                <div>
-                  <dt>Correo</dt>
-                  <dd>{tutor.email || "No registrado"}</dd>
-                </div>
-
-                <div className="veterinary-patient-data-wide">
-                  <dt>Dirección</dt>
-                  <dd>{tutor.direccion || "No registrada"}</dd>
-                </div>
+                {!administrative && (
+                  <>
+                    <div>
+                      <dt>Identificación</dt>
+                      <dd>{tutor.identificadorFiscalValor || tutor.rut || "No registrada"}</dd>
+                    </div>
+                    <div>
+                      <dt>Teléfono</dt>
+                      <dd>{tutor.telefono || "No registrado"}</dd>
+                    </div>
+                    <div>
+                      <dt>Correo</dt>
+                      <dd>{tutor.email || "No registrado"}</dd>
+                    </div>
+                    <div className="veterinary-patient-data-wide">
+                      <dt>Dirección</dt>
+                      <dd>{tutor.direccion || "No registrada"}</dd>
+                    </div>
+                  </>
+                )}
 
               </dl>
 
-              {onViewTutor && (
+              {!administrative && onViewTutor && (
                 <div className="veterinary-patient-card-actions">
                   <Button
                     type="button"
@@ -313,7 +311,7 @@ export default function PatientDetail({
         </section>}
 
         {/* Antecedentes */}
-        <section className="erp-panel veterinary-patient-card">
+        {!administrative && <section className="erp-panel veterinary-patient-card">
 
           <div className="veterinary-patient-section-title">
             <Stethoscope size={20} />
@@ -354,9 +352,9 @@ export default function PatientDetail({
             </div>
 
           </dl>
-        </section>
+        </section>}
 
-        {showClinicalActivity && (
+        {showClinicalActivity && !administrative && (
           <>
             {/* Próximas citas */}
             <section className="erp-panel veterinary-patient-card">
@@ -411,7 +409,7 @@ export default function PatientDetail({
 
           </>
         )}
-        {showHistory && (
+        {showHistory && !administrative && (
           <>
             {/* Historial */}
             <section className="erp-panel veterinary-patient-card veterinary-patient-card--full">
@@ -500,7 +498,7 @@ export default function PatientDetail({
 
       </div>
 
-      {canMutate && showClinicalActivity && (
+      {canMutate && showClinicalActivity && !administrative && (
         <section className="erp-panel veterinary-patient-actions">
 
           <h2>Acciones veterinarias</h2>

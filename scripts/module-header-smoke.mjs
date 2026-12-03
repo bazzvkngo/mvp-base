@@ -211,7 +211,10 @@ try {
     assert.doesNotMatch(source, /<h1\b/, `${name}: el h1 lo dibuja ModuleHeader, la página no agrega otro`);
     assert.doesNotMatch(source, /erp-module-intro/, `${name}: ya no usa la fila alineada a la derecha`);
     assert.equal(count(source, /<EmptyState\b/g), 1, `${name}: un solo EmptyState de módulo`);
-    assert.match(source, /const showEmpty = !loading && !\w+ && \w+\.length === 0;/, `${name}: showEmpty = cargada, sin error y sin registros`);
+    const emptyPattern = page.route === "/ventas"
+      ? /const showEmpty = !loading && !\w+ && \w+\.length === 0 && !veterinaryReception;/
+      : /const showEmpty = !loading && !\w+ && \w+\.length === 0;/;
+    assert.match(source, emptyPattern, `${name}: showEmpty = cargada, sin error y sin registros`);
     assert.match(source, new RegExp(`title="${page.title}"`), `${name}: conserva el título del vacío ("${page.title}")`);
     // El botón principal: una vez en el EmptyState y (si lo tenía) una vez en la cabecera, y la cabecera lo recibe solo con datos.
     assert.equal(count(source, new RegExp(`label: "${page.button}"`, "g")), 1, `${name}: "${page.button}" una vez en el EmptyState`);

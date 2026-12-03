@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from "react";
-import {ArrowLeft, CalendarDays, ClipboardList, Clock3, Plus} from "lucide-react";
+import {ArrowLeft, CalendarDays, ClipboardList, Clock3, Link2, Plus, Settings2} from "lucide-react";
 import {Link, useNavigate, useParams} from "react-router-dom";
 import AppIcon from "../../../components/ui/AppIcon";
 import Button from "../../../components/ui/Button";
@@ -7,10 +7,15 @@ import EmptyState from "../../../components/ui/EmptyState";
 import LoadingState from "../../../components/ui/LoadingState";
 import ModuleHeader from "../../../components/ui/ModuleHeader";
 import StatusBadge from "../../../components/ui/StatusBadge";
+import VeterinaryAgendaCalendar from "./VeterinaryAgendaCalendar";
 import VeterinaryReceptionForm, {triageLabels} from "./VeterinaryReceptionForm";
+import VeterinaryAppointmentHourField, {useVeterinaryAvailability} from "./VeterinaryAppointmentHourField";
 import VeterinaryField from "../VeterinaryField";
+import VeterinaryStatusFilters from "../VeterinaryStatusFilters";
+import VeterinaryPublicBookingPanel from "../publicBooking/VeterinaryPublicBookingPanel";
 import {
   getVeterinaryAppointmentStatusLabel,
+  getVeterinaryScheduleDay,
   veterinaryAppointmentPath as appointmentPath,
 } from "./veterinaryAppointmentPresentation.mjs";
 import useBusinessFormat from "../../../hooks/useBusinessFormat";
@@ -18,22 +23,41 @@ import useVeterinaryPatientDirectory from "../useVeterinaryPatientDirectory";
 import {loadAssignableProfessionals, professionalOptionLabel} from "../veterinaryProfessionalOptions";
 import {formatDate} from "../../../utils/formatters";
 import {getVeterinaryAppointmentFieldErrors} from "../domain/appointmentModel.mjs";
+import {buildVeterinaryBoxBoard} from "../domain/boxModel.mjs";
+import {canStartVeterinaryReception} from "../domain/receptionTriageModel.mjs";
 import {
   guardarCitaVeterinaria,
-  operarOrdenVeterinaria,
   subscribeToVeterinaryAppointments,
+  subscribeToVeterinaryAttentions,
+  subscribeToVeterinaryBoxes,
 } from "../data/veterinaryDataService";
 import "../veterinary-lists.css";
 import "./veterinary-agenda-list.css";
 
 const base = "/clinica-veterinaria";
 const appointmentFilters = [
-  ["todas", "Todas"],
+  ["fecha", "Hoy"],
+  ["agendada", "Agendadas"],
+  ["en_espera", "En espera"],
   ["en_atencion", "En atención"],
   ["cancelada", "Canceladas"],
+  ["ausente", "Ausentes"],
   ["finalizada", "Finalizadas"],
-  ["agendada", "Agendadas"],
+  ["todas", "Todas"],
 ];
+const appointmentConfirmations = {
+  ausente: {message: "Confirma que el paciente no llegó a la cita.", action: "Confirmar ausencia"},
+  cancelar: {message: "¿Confirmas que quieres cancelar esta cita?", action: "Confirmar cancelación"},
+};
+const receptionMessages = {
+  crear: "Cita agendada.",
+  reprogramar: "Cita actualizada.",
+  presente: "Llegada registrada. La cita quedó pendiente de triage.",
+  ausente: "La cita quedó marcada como ausente.",
+  cancelar: "Cita cancelada.",
+  asignarProfesional: "Profesional asignado. El equipo de triage puede completar la orden.",
+};
+const orderPathFor = (id) => base + "/ordenes/" + encodeURIComponent(id);
 
 function AgendaAppointmentRow({appointment, patientName, locale, showProfessional, onOpen}) {
   const {fecha, hora, estado, motivo, tipoAtencion, profesionalNombre, triage} = appointment;
@@ -72,80 +96,125 @@ function AgendaAppointmentRow({appointment, patientName, locale, showProfessiona
   );
 }
 
-function AppointmentForm({appointment, businessId, patients, professionals, professionalUid}) {
+function AppointmentTriage({appointment, businessId, disabled, onSaved}) {
+  const [boxCatalog, setBoxCatalog] = useState(null);
+  const [orders, setOrders] = useState(null);
+  const [boxError, setBoxError] = useState("");
+  useEffect(() => {
+    const fail = () => setBoxError("No se pudieron consultar los boxes de atención.");
+    const stopBoxes = subscribeToVeterinaryBoxes(businessId, setBoxCatalog, fail);
+    const stopOrders = subscribeToVeterinaryAttentions(businessId, setOrders, fail);
+    return () => {
+      stopBoxes();
+      stopOrders();
+    };
+  }, [businessId]);
+  const boxes = boxCatalog && orders ? buildVeterinaryBoxBoard(boxCatalog, orders) : null;
+  return (
+    <VeterinaryReceptionForm appointment={appointment} businessId={businessId} boxes={boxes}
+      boxError={boxError} requireAssignment disabled={disabled} onSaved={onSaved} />
+  );
+}
+
+function AppointmentForm({
+  appointment, businessId, patients, professionals = [], professionalUid, receptionSubmit, receptionBusy,
+}) {
   const {locale} = useBusinessFormat();
   const navigate = useNavigate();
   const [form, setForm] = useState(() => appointment ?? {});
   const [professionalSelection, setProfessionalSelection] = useState(undefined);
   const selectedProfessional = professionalSelection ?? appointment?.profesionalUid ?? "";
   const [newId] = useState(() => crypto.randomUUID());
-  const [newOrderId] = useState(() => crypto.randomUUID());
-  const [saving, setSaving] = useState(false);
-  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [posting, setPosting] = useState(false);
+  const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
+  const secretary = Boolean(receptionSubmit);
+  const saving = posting || receptionBusy;
   const activePatients = patients.filter((patient) => ["activo", undefined].includes(patient.estado));
-  const editable = !professionalUid && (!appointment || ["agendada", "confirmada"].includes(appointment.estado));
-
-  const orderPath = appointment?.atencionId && base + "/ordenes/" + encodeURIComponent(appointment.atencionId);
+  const scheduled = appointment && canStartVeterinaryReception(appointment);
+  const editable = !professionalUid && (!appointment || scheduled);
+  const orderPath = appointment?.atencionId && orderPathFor(appointment.atencionId);
+  const linkedOrder = Boolean(orderPath || appointment?.atencionVinculada);
   const hasAttention = appointment && ["en_atencion", "finalizada"].includes(appointment.estado);
-  const attentionPath = hasAttention && (orderPath ? orderPath + "/atencion"
+  const attentionPath = !secretary && hasAttention && (orderPath ? orderPath + "/atencion"
     : !professionalUid && appointmentPath(appointment.id) + "/atencion");
-  const canReceive = !professionalUid && appointment && !orderPath && ["agendada", "confirmada", "en_espera"].includes(appointment.estado);
-  const canCancel = !professionalUid && appointment && !orderPath && (editable || appointment.estado === "en_espera");
-  const canCreateOrder = !professionalUid && !orderPath && appointment?.estado === "en_espera" &&
-    appointment.recepcion?.horaLlegada && appointment.triage?.prioridad;
-
-  async function createOrder() {
-    if (saving) return;
-    setSaving(true);
-    setError("");
-    try {
-      const attentionId = await operarOrdenVeterinaria(businessId, newOrderId, "crearOrden", {origen: "cita"}, appointment.id);
-      navigate(base + "/ordenes/" + encodeURIComponent(attentionId));
-    } catch (failure) {
-      const code = String(failure?.code || "").replace(/^functions\//, "");
-      setError(["invalid-argument", "already-exists", "failed-precondition", "not-found", "aborted"].includes(code)
-        ? failure.message : "No se pudo crear la orden de atención.");
-    } finally {
-      setSaving(false);
-    }
-  }
+  const awaitingTriage = appointment?.estado === "en_espera" && !linkedOrder;
+  const canAttend = !professionalUid && scheduled && !linkedOrder;
+  const canAssign = !professionalUid && awaitingTriage;
+  const canCancel = canAttend || canAssign;
+  const canTriage = !secretary && canAssign && Boolean(appointment.recepcion?.horaLlegada);
+  const professionalChanged = selectedProfessional !== (appointment?.profesionalUid ?? "");
+  const completedWithoutAttendance = appointment && ["cancelada", "ausente"].includes(appointment.estado);
+  const displayedAppointment = editable ? form : appointment;
+  const availability = useVeterinaryAvailability({
+    businessId, fecha: form.fecha, profesionalUid: selectedProfessional,
+    citaId: appointment?.id, reception: secretary, active: editable,
+  });
 
   const change = ({target: {name, value}}) => {
-    setForm((current) => ({...current, [name]: value}));
-    setFieldErrors((current) => ({...current, [name]: undefined}));
+    const changeSlot = name === "fecha" && availability.configured;
+    setForm((current) => ({...current, [name]: value, ...(changeSlot && {hora: ""})}));
+    setFieldErrors((current) => ({...current, [name]: undefined, ...(changeSlot && {hora: undefined})}));
   };
+
+  function changeProfessional({target: {value}}) {
+    setProfessionalSelection(value);
+    if (editable && availability.configured) setForm((current) => ({...current, hora: ""}));
+    setFieldErrors((current) => ({...current, profesionalUid: undefined, hora: undefined}));
+  }
 
   async function save(operation) {
     if (saving) return;
-    if (operation !== "cancelar") {
+    const scheduleMutation = operation === "crear" || operation === "reprogramar";
+    if (scheduleMutation) {
+      if (availability.loading || availability.error) return;
       // El tutor lo deriva la Function desde el paciente; aquí solo se validan los campos del formulario.
       const nextErrors = getVeterinaryAppointmentFieldErrors({...form, tutorClienteId: "derivado-por-backend"});
       delete nextErrors.tutorClienteId;
+      if (availability.configured && !selectedProfessional) {
+        nextErrors.profesionalUid = "Selecciona al profesional antes de agendar.";
+      }
+      if (availability.configured && form.hora && !availability.hours.includes(form.hora)) {
+        nextErrors.hora = "Selecciona una hora disponible para este profesional.";
+      }
       setFieldErrors(nextErrors);
       if (Object.keys(nextErrors).length) return;
     }
-    setSaving(true);
+    setPosting(true);
     setError("");
     try {
-      await guardarCitaVeterinaria(businessId, appointment?.id ?? newId, operation, {
+      const appointmentInput = scheduleMutation ? {
         pacienteId: form.pacienteId,
         fecha: form.fecha,
         hora: form.hora,
         motivo: form.motivo,
-        observaciones: form.observaciones ?? "",
-        ...(professionalSelection !== undefined && professionalSelection !== (appointment?.profesionalUid ?? "")
+        ...(!secretary && {observaciones: form.observaciones ?? ""}),
+        ...(professionalChanged
           ? {profesionalUid: professionalSelection} : {}),
-      });
-      navigate(base + "/agenda", {replace: true});
+      } : operation === "asignarProfesional" ? {profesionalUid: selectedProfessional} : {};
+      const citaId = appointment?.id ?? newId;
+      if (secretary) {
+        const saved = await receptionSubmit(operation === "crear" ? "agendar" : operation,
+          {citaId, cita: appointmentInput}, receptionMessages[operation]);
+        if (!saved) {
+          if (scheduleMutation) availability.refresh();
+          return;
+        }
+      } else {
+        await guardarCitaVeterinaria(businessId, citaId, operation, appointmentInput);
+      }
+      setConfirmation("");
+      setProfessionalSelection(undefined);
+      if (scheduleMutation) navigate(base + "/agenda", {replace: true});
     } catch (failure) {
       const code = String(failure?.code || "").replace(/^functions\//, "");
+      if (scheduleMutation && ["already-exists", "failed-precondition", "aborted"].includes(code)) availability.refresh();
       setError(["invalid-argument", "already-exists", "failed-precondition", "not-found", "aborted"].includes(code)
         ? failure.message
         : "No se pudo guardar la cita. Revisa tus permisos o inténtalo nuevamente.");
     } finally {
-      setSaving(false);
+      setPosting(false);
     }
   }
 
@@ -159,12 +228,16 @@ function AppointmentForm({appointment, businessId, patients, professionals, prof
         {!appointment && !activePatients.length && <p>Registra un paciente activo antes de crear una cita.</p>}
         <form className="erp-form" noValidate onSubmit={(event) => {
           event.preventDefault();
-          if (editable) save(appointment ? "reprogramar" : "crear");
+          if (editable && !confirmation) save(appointment ? "reprogramar" : "crear");
         }}>
           {appointment ? (
             <div className="erp-field">
               <span className="erp-field__label">Paciente</span>
-              {professionalUid && appointment.estado === "cancelada" ? <span>Cita cancelada</span> : (
+              {professionalUid && completedWithoutAttendance ? (
+                <span>{appointment.estado === "ausente" ? "Paciente ausente" : "Cita cancelada"}</span>
+              ) : secretary ? (
+                <span>{patients.find((patient) => patient.id === appointment.pacienteId)?.nombre || "Paciente"}</span>
+              ) : (
                 <Link to={base + "/pacientes/" + encodeURIComponent(appointment.pacienteId)}>
                   {patients.find((patient) => patient.id === appointment.pacienteId)?.nombre || "Ver paciente"}
                 </Link>
@@ -179,41 +252,56 @@ function AppointmentForm({appointment, businessId, patients, professionals, prof
             </VeterinaryField>
           )}
           <div className="erp-form-grid">
+            {(editable || canAssign) && (
+              <VeterinaryField label="Profesional a cargo" required={canAssign || (editable && availability.configured)}
+                error={fieldErrors.profesionalUid}>
+                <select name="profesionalUid" className="erp-control" value={selectedProfessional}
+                  onChange={changeProfessional}>
+                  <option value="" disabled={canAssign || availability.configured}>
+                    {availability.configured ? "Selecciona a un profesional" : "Sin asignar"}
+                  </option>
+                  {selectedProfessional && !professionals.some(({uid}) => uid === selectedProfessional) && (
+                    <option value={selectedProfessional}>{appointment?.profesionalNombre || "Profesional no disponible"}</option>
+                  )}
+                  {professionals.map((member) => (
+                    <option key={member.uid} value={member.uid}>{professionalOptionLabel(member)}</option>
+                  ))}
+                </select>
+              </VeterinaryField>
+            )}
             {editable && (
               <>
                 <VeterinaryField label="Fecha" required error={fieldErrors.fecha}><input className="erp-control" name="fecha" type="date" value={form.fecha ?? ""} onChange={change} /></VeterinaryField>
-                <VeterinaryField label="Hora" required error={fieldErrors.hora}><input className="erp-control" name="hora" type="time" value={form.hora ?? ""} onChange={change} /></VeterinaryField>
-                <VeterinaryField label="Profesional a cargo">
-                  <select name="profesionalUid" className="erp-control" value={selectedProfessional}
-                    onChange={({target}) => setProfessionalSelection(target.value)}>
-                    <option value="">Sin asignar</option>
-                    {selectedProfessional && !professionals.some(({uid}) => uid === selectedProfessional) && (
-                      <option value={selectedProfessional}>{appointment?.profesionalNombre || "Profesional no disponible"}</option>
-                    )}
-                    {professionals.map((member) => (
-                      <option key={member.uid} value={member.uid}>{professionalOptionLabel(member)}</option>
-                    ))}
-                  </select>
-                </VeterinaryField>
+                <VeterinaryAppointmentHourField availability={availability} fecha={form.fecha} profesionalUid={selectedProfessional}
+                  value={form.hora} onChange={change} error={fieldErrors.hora} disabled={saving} />
               </>
             )}
             <VeterinaryField label="Motivo" required={editable} error={fieldErrors.motivo}>
               <input className="erp-control" name="motivo" maxLength={500} readOnly={!editable}
                 placeholder={editable ? "Ej. Control de vacunación" : undefined}
-                value={form.motivo ?? ""} onChange={change} />
+                value={displayedAppointment?.motivo ?? ""} onChange={change} />
             </VeterinaryField>
-            <VeterinaryField label="Observaciones" error={fieldErrors.observaciones}>
+            {!secretary && <VeterinaryField label="Observaciones" error={fieldErrors.observaciones}>
               <textarea className="erp-control" name="observaciones" maxLength={2000} readOnly={!editable}
                 placeholder={editable ? "Anota indicaciones para la cita" : undefined}
-                value={form.observaciones ?? ""} onChange={change} />
-            </VeterinaryField>
+                value={displayedAppointment?.observaciones ?? ""} onChange={change} />
+            </VeterinaryField>}
           </div>
-          {!editable && appointment?.profesionalNombre && <p>Profesional a cargo: {appointment.profesionalNombre}</p>}
+          {!editable && !canAssign && appointment?.profesionalNombre && <p>Profesional a cargo: {appointment.profesionalNombre}</p>}
           {error && <p role="alert">{error}</p>}
-          {canCreateOrder && !confirmCancel && (
-            <Button type="button" icon={ClipboardList} loading={saving} onClick={createOrder}>Crear orden de atención</Button>
+          {professionalUid && awaitingTriage && (
+            <p className="erp-secondary-text">La orden de atención estará disponible cuando se complete el triage.</p>
           )}
-          {orderPath && appointment.estado === "en_espera" && (
+          {secretary && awaitingTriage && appointment.horaLlegada && (
+            <p className="erp-secondary-text">Llegada {appointment.horaLlegada} · Pendiente de triage</p>
+          )}
+          {canAssign && !confirmation && (
+            <Button type="button" variant="secondary" loading={saving}
+              disabled={!selectedProfessional || !professionalChanged} onClick={() => save("asignarProfesional")}>
+              Guardar profesional a cargo
+            </Button>
+          )}
+          {orderPath && (secretary || appointment.estado === "en_espera") && (
             <Button type="button" icon={ClipboardList} onClick={() => navigate(orderPath)}>Ver orden de atención</Button>
           )}
           {attentionPath && (
@@ -221,40 +309,48 @@ function AppointmentForm({appointment, businessId, patients, professionals, prof
               {appointment.estado === "finalizada" ? "Ver atención" : "Continuar atención"}
             </Button>
           )}
-          {editable && !confirmCancel && (
+          {editable && !confirmation && (
+            <Button type="submit" loading={saving}
+              disabled={(!appointment && !activePatients.length) || availability.loading || Boolean(availability.error)}>
+              {appointment ? "Guardar reprogramación" : "Guardar cita"}
+            </Button>
+          )}
+          {canAttend && !confirmation && (
             <>
-              <Button type="submit" loading={saving} disabled={!appointment && !activePatients.length}>
-                {appointment ? "Guardar reprogramación" : "Guardar cita"}
-              </Button>
+              {professionalChanged && <p className="erp-secondary-text">Guarda la cita para confirmar el profesional antes de registrar la llegada.</p>}
+              <Button type="button" variant="secondary" disabled={saving || professionalChanged} onClick={() => save("presente")}>Marcar presente</Button>
+              <Button type="button" variant="secondary" disabled={saving} onClick={() => setConfirmation("ausente")}>Marcar ausente</Button>
             </>
           )}
-          {canCancel && !confirmCancel && <Button type="button" variant="secondary" disabled={saving} onClick={() => setConfirmCancel(true)}>Cancelar cita</Button>}
-          {confirmCancel && canCancel && (
+          {canCancel && !confirmation && (
+            <Button type="button" variant="secondary" disabled={saving} onClick={() => setConfirmation("cancelar")}>Cancelar cita</Button>
+          )}
+          {confirmation && canCancel && (
             <div>
-              <p>¿Confirmas que quieres cancelar esta cita?</p>
-              <Button type="button" loading={saving} onClick={() => save("cancelar")}>Confirmar cancelación</Button>
-              <Button type="button" variant="secondary" disabled={saving} onClick={() => setConfirmCancel(false)}>Volver</Button>
+              <p>{appointmentConfirmations[confirmation].message}</p>
+              <Button type="button" loading={saving} onClick={() => save(confirmation)}>{appointmentConfirmations[confirmation].action}</Button>
+              <Button type="button" variant="secondary" disabled={saving} onClick={() => setConfirmation("")}>Volver</Button>
             </div>
           )}
         </form>
       </section>
-      {canReceive && !confirmCancel && <VeterinaryReceptionForm appointment={appointment} businessId={businessId} />}
+      {canTriage && !confirmation && (
+        <AppointmentTriage appointment={appointment} businessId={businessId} disabled={professionalChanged || saving}
+          onSaved={(result) => { if (result?.atencionId) navigate(orderPathFor(result.atencionId)); }} />
+      )}
     </>
   );
 }
 
-export default function VeterinaryAgenda({businessId, mode, professionalUid}) {
-  const {locale} = useBusinessFormat();
+export default function VeterinaryAgenda({businessId, mode, professionalUid, canConfigureSchedules = false}) {
   const {citaId} = useParams();
-  const navigate = useNavigate();
   const [appointments, setAppointments] = useState(null);
-  const [statusFilter, setStatusFilter] = useState("todas");
   const [professionals, setProfessionals] = useState(null);
   const [error, setError] = useState("");
   const {patients, error: patientError} = useVeterinaryPatientDirectory(businessId, professionalUid, appointments);
   const appointment = appointments?.find((item) => item.id === citaId);
   const loadProfessionals = !professionalUid && (mode === "new" ||
-    (appointment && ["agendada", "confirmada"].includes(appointment.estado)));
+    (appointment && (canStartVeterinaryReception(appointment) || (appointment.estado === "en_espera" && !appointment.atencionId))));
 
   useEffect(() => {
     if (!businessId) return undefined;
@@ -277,11 +373,51 @@ export default function VeterinaryAgenda({businessId, mode, professionalUid}) {
     return <LoadingState variant="section" label="Cargando agenda veterinaria..." />;
   }
 
+  return <VeterinaryAgendaView businessId={businessId} mode={mode} appointments={appointments} patients={patients}
+    professionals={professionals ?? undefined} professionalUid={professionalUid} canConfigureSchedules={canConfigureSchedules} />;
+}
+
+export function VeterinaryAgendaView({
+  businessId, mode = "list", appointments, patients, professionals, professionalUid, receptionSubmit, receptionBusy,
+  canConfigureSchedules = false, onAppointmentConfirmed,
+}) {
+  const {locale} = useBusinessFormat();
+  const {citaId} = useParams();
+  const navigate = useNavigate();
+  const [statusFilter, setStatusFilter] = useState("fecha");
+  const [showPublicBooking, setShowPublicBooking] = useState(false);
+  const [selectedDay, setSelectedDay] = useState("");
+  const [calendarMonth, setCalendarMonth] = useState("");
+  const [now, setNow] = useState(() => new Date());
+  const filteringByDate = statusFilter === "fecha";
+  const today = filteringByDate ? getVeterinaryScheduleDay(appointments, now) : "";
+  const displayedDay = selectedDay || today;
+  const appointment = appointments.find((item) => item.id === citaId);
   const names = new Map(patients.map((patient) => [patient.id, patient.nombre]));
   const visibleAppointments = appointments
-    .filter(({estado}) => statusFilter === "todas" || estado === statusFilter)
+    .filter(({fecha, estado}) => filteringByDate ? fecha === displayedDay : statusFilter === "todas" || estado === statusFilter)
     .sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
   const scheduleAppointment = () => navigate(base + "/agenda/nueva");
+
+  useEffect(() => {
+    if (mode !== "list" || !filteringByDate) return;
+    const updateToday = () => setNow(new Date());
+    const timer = window.setInterval(updateToday, 60_000);
+    window.addEventListener("focus", updateToday);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", updateToday);
+    };
+  }, [mode, filteringByDate]);
+
+  function changeFilter(nextFilter) {
+    setStatusFilter(nextFilter);
+    if (nextFilter === "fecha") {
+      setNow(new Date());
+      setSelectedDay("");
+      setCalendarMonth("");
+    }
+  }
 
   return (
     <div className="erp-page">
@@ -296,45 +432,65 @@ export default function VeterinaryAgenda({businessId, mode, professionalUid}) {
         <>
           <ModuleHeader
             className="veterinary-module-header"
-            actions={!professionalUid && <Button type="button" icon={Plus} onClick={scheduleAppointment}>Agendar cita</Button>}
+            actions={!professionalUid && (
+              <>
+                {canConfigureSchedules && <Button type="button" icon={Settings2} variant="secondary"
+                  onClick={() => navigate(base + "/horarios")}>Configurar horarios</Button>}
+                <Button type="button" icon={Link2} variant="secondary" aria-expanded={showPublicBooking}
+                  onClick={() => setShowPublicBooking((open) => !open)}>Agenda pública</Button>
+                <Button type="button" icon={Plus} onClick={scheduleAppointment}>Agendar cita</Button>
+              </>
+            )}
             description={professionalUid ? "Consulta las citas asignadas a tu cuenta." : "Agenda consultas y revisa las citas de tu clínica."}
             hasData={appointments.length > 0}
             icon={CalendarDays}
             title={professionalUid ? "Mis citas" : "Agenda"}
           />
-          {appointments.length === 0 ? (
-            <EmptyState
-              action={professionalUid ? undefined : {label: "Agendar cita", icon: Plus, onClick: scheduleAppointment}}
-              description={professionalUid ? "Las citas asignadas a tu cuenta aparecerán aquí." : "Agenda la primera cita para un paciente registrado."}
-              icon={CalendarDays}
-              title="Aún no hay citas"
-            />
-          ) : (
-            <section className="erp-panel veterinary-agenda-list-panel">
-              <div className="veterinary-agenda-list__filters" role="group" aria-label="Filtrar citas por estado">
-                {appointmentFilters.map(([status, label]) => (
-                  <Button key={status} type="button" variant={statusFilter === status ? "primary" : "secondary"}
-                    aria-pressed={statusFilter === status} onClick={() => setStatusFilter(status)}>
-                    {label}
-                  </Button>
-                ))}
-              </div>
-              {visibleAppointments.length > 0 ? (
-                <ul className="veterinary-agenda-list" role="list" aria-label="Citas veterinarias">
-                  {visibleAppointments.map((item) => (
-                    <AgendaAppointmentRow key={item.id} appointment={item} patientName={names.get(item.pacienteId) || "Paciente"}
-                      locale={locale} showProfessional={!professionalUid} onOpen={() => navigate(appointmentPath(item.id))} />
-                  ))}
-                </ul>
-              ) : <p className="erp-secondary-text" role="status">No hay citas con este estado.</p>}
-            </section>
+          {showPublicBooking && !professionalUid && (
+            <VeterinaryPublicBookingPanel key={businessId} businessId={businessId} patients={patients}
+              onAppointmentConfirmed={onAppointmentConfirmed} />
           )}
+          <section className="erp-panel veterinary-agenda-list-panel">
+            <VeterinaryStatusFilters label="Filtrar citas" options={appointmentFilters}
+              value={filteringByDate && displayedDay !== today ? "" : statusFilter} onChange={changeFilter} />
+            {filteringByDate && (
+              <>
+                <VeterinaryAgendaCalendar locale={locale} month={calendarMonth || displayedDay.slice(0, 7)}
+                  today={today} selectedDay={displayedDay} onMonthChange={setCalendarMonth}
+                  onDayChange={(day) => setSelectedDay(day === today ? "" : day)} />
+                <h2 className="erp-panel-title">
+                  Citas del <time dateTime={displayedDay}>{formatDate(displayedDay, locale)}</time>
+                </h2>
+              </>
+            )}
+            {visibleAppointments.length > 0 ? (
+              <ul className="veterinary-agenda-list" role="list" aria-label="Citas veterinarias">
+                {visibleAppointments.map((item) => (
+                  <AgendaAppointmentRow key={item.id} appointment={item} patientName={names.get(item.pacienteId) || "Paciente"}
+                    locale={locale} showProfessional={!professionalUid} onOpen={() => navigate(appointmentPath(item.id))} />
+                ))}
+              </ul>
+            ) : appointments.length === 0 && !filteringByDate ? (
+              <EmptyState
+                action={professionalUid ? undefined : {label: "Agendar cita", icon: Plus, onClick: scheduleAppointment}}
+                description={professionalUid ? "Las citas asignadas a tu cuenta aparecerán aquí." : "Agenda la primera cita para un paciente registrado."}
+                icon={CalendarDays}
+                title="Aún no hay citas"
+              />
+            ) : (
+              <p className="erp-secondary-text" role="status">
+                {filteringByDate ? "No hay citas para esta fecha." : "No hay citas con este estado."}
+              </p>
+            )}
+          </section>
         </>
       )}
-      {mode === "new" && <AppointmentForm key="nueva" businessId={businessId} patients={patients} professionals={professionals} />}
+      {mode === "new" && <AppointmentForm key="nueva" businessId={businessId} patients={patients} professionals={professionals}
+        receptionSubmit={receptionSubmit} receptionBusy={receptionBusy} />}
       {mode === "detail" && (appointment
         ? <AppointmentForm key={appointment.id} businessId={businessId} appointment={appointment} patients={patients}
-          professionals={professionals} professionalUid={professionalUid} />
+          professionals={professionals} professionalUid={professionalUid} receptionSubmit={receptionSubmit}
+          receptionBusy={receptionBusy} />
         : <p className="erp-empty-state">Cita no encontrada.</p>)}
     </div>
   );

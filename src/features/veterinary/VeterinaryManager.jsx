@@ -262,15 +262,26 @@ function VeterinaryManager({
     );
   }
 
+  return <VeterinarySummary appointments={appointments} patients={patients} attentions={attentions}
+    loading={loadingVeterinaryData || loadingInventory} error={veterinaryDataError} inventoryError={inventoryError}
+    serviceCount={veterinaryServices.length} pharmacyCount={pharmacyProducts.length} />;
+}
 
+export function VeterinarySummary({
+  appointments, patients, attentions, loading = false, error = "", inventoryError = "",
+  serviceCount, pharmacyCount,
+  patientsPath, reception = false,
+}) {
   return (
     <VeterinaryHomeView
       appointments={appointments}
       attentions={attentions}
       patients={patients}
-      loading={loadingVeterinaryData || loadingInventory}
+      loading={loading}
       loadingLabel="Cargando Clínica Veterinaria..."
-      error={veterinaryDataError}
+      error={error}
+      patientsPath={patientsPath}
+      reception={reception}
     >
       {inventoryError ? (
         <div className="erp-empty-state" role="alert">
@@ -280,8 +291,8 @@ function VeterinaryManager({
         <section className="erp-panel">
           <h2 className="erp-panel-title">Servicios y farmacia</h2>
           <VeterinaryCounts label="Disponibilidad en el inventario" counts={[
-            ["Servicios disponibles", veterinaryServices.length],
-            ["Productos de farmacia", pharmacyProducts.length],
+            ["Servicios disponibles", serviceCount],
+            ["Productos de farmacia", pharmacyCount],
           ]} />
         </section>
       )}

@@ -15,7 +15,7 @@ const ROLES_CON_ACCESO_A_DATOS_DEL_NEGOCIO = Object.freeze([
 const BUSINESS_MODULES = Object.freeze([
   "reportes", "trabajos", "inventario", "clientes", "cotizaciones", "ventas",
   "proveedores", "ordenes_compra", "recepciones", "compras", "empresa", "empleados",
-  "veterinaria_asignada",
+  "veterinaria_asignada", "veterinaria_recepcion", "veterinaria_triage",
 ]);
 const OWNER_ROLES = Object.freeze(["OWNER"]);
 const BUSINESS_MANAGEMENT_ROLES = Object.freeze(["OWNER", "ADMIN"]);

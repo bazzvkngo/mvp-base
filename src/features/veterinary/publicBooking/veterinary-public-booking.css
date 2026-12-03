@@ -1,0 +1,36 @@
+.veterinary-public-booking {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  max-inline-size: calc(var(--space-10) * 17);
+  margin-inline: auto;
+  padding: var(--space-4);
+}
+
+.veterinary-public-booking__form,
+.veterinary-public-booking__group,
+.veterinary-public-booking__requests {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.veterinary-public-booking__group h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.veterinary-public-booking__requests {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.veterinary-public-booking__request,
+.veterinary-public-booking__request p {
+  overflow-wrap: anywhere;
+}
+
+.veterinary-public-booking footer {
+  text-align: center;
+}

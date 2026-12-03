@@ -37,6 +37,11 @@ export async function listarPerfilesEmpleados(businessId) {
   return response.data?.perfiles || [];
 }
 
+export async function prepararPerfilesVeterinaria(businessId) {
+  const response = await call("prepararPerfilesVeterinaria", {businessId}, "preparar perfiles de Veterinaria");
+  return response.data?.perfiles || [];
+}
+
 export async function crearPerfilEmpleado(businessId, input) {
   const response = await call("crearPerfilEmpleado", {businessId, ...input}, "crear perfiles");
   return response.data?.perfil || null;

@@ -23,6 +23,7 @@ import {
   filterNavigationSections,
   getBusinessPathOptions,
   getDefaultBusinessPath,
+  getVeterinaryProfileScope,
 } from "../domain/rbac.mjs";
 import {
   canBusinessOperate,
@@ -136,7 +137,7 @@ function AppLayout({
   const layoutMountedRef = React.useRef(true);
   const canManageBusiness = ["OWNER", "ADMIN"].includes(negocioActivo?.role);
   const businessVerified = canBusinessOperate(negocioActivo);
-  const canViewVeterinaryOrders = businessVerified && canAccessBusinessPath(
+  const canViewVeterinaryOrders = businessVerified && getVeterinaryProfileScope(negocioActivo) !== "secretaria" && canAccessBusinessPath(
     negocioActivo, VETERINARY_ORDERS_PATH, getBusinessPathOptions(negocioActivo),
   );
   const pendingVeterinaryOrders = usePendingVeterinaryOrders(
@@ -158,6 +159,8 @@ function AppLayout({
       const navigationSections = buildNavigationSections(undefined, {
         primaryModules: getPrimaryVerticalModules(negocioActivo),
         hiddenCorePaths: getHiddenCorePaths(negocioActivo),
+        veterinaryScope: getVeterinaryProfileScope(negocioActivo),
+        coreSalesVisible: canAccessBusinessPath(negocioActivo, "/ventas"),
       });
       return businessVerified
         ? filterNavigationSections(

@@ -13,7 +13,7 @@ export const veterinaryBoxStatuses = {
   en_uso: {label: "En uso", variant: "neutral"},
 };
 
-export default function VeterinaryBoxes({businessId, boxes, error, names, onOpenOrder}) {
+export default function VeterinaryBoxes({businessId, boxes, error, names, professionals, onOpenOrder, saveBox = guardarBoxVeterinario}) {
   const titleId = useId();
   const addButton = useRef(null);
   const [editing, setEditing] = useState(false);
@@ -21,6 +21,7 @@ export default function VeterinaryBoxes({businessId, boxes, error, names, onOpen
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
+  const professionalNames = new Map(professionals?.map(({uid, nombre}) => [uid, nombre]));
 
   function closeForm() {
     setEditing(false);
@@ -40,7 +41,7 @@ export default function VeterinaryBoxes({businessId, boxes, error, names, onOpen
     setSaving(true);
     setFormError("");
     try {
-      await guardarBoxVeterinario(businessId, trimmed);
+      await saveBox(businessId, trimmed);
       closeForm();
       setNotice(`Se agregó ${trimmed}.`);
     } catch (failure) {
@@ -88,6 +89,8 @@ export default function VeterinaryBoxes({businessId, boxes, error, names, onOpen
         <ul className="erp-metric-grid veterinary-box-board__cards" role="list">
           {boxes.map(({id, nombre, order, state}) => {
             const {label, variant} = veterinaryBoxStatuses[state];
+            const recordedName = typeof order?.profesionalNombre === "string" ? order.profesionalNombre.trim() : "";
+            const professionalName = recordedName || professionalNames.get(order?.profesionalUid);
             return (
               <li className="erp-metric-card veterinary-box-board__card" key={id}>
                 <div className="veterinary-box-board__card-heading">
@@ -99,8 +102,10 @@ export default function VeterinaryBoxes({businessId, boxes, error, names, onOpen
                     <dl className="veterinary-box-board__assignment">
                       <dt className="erp-secondary-text">Paciente</dt>
                       <dd>{names.get(order.pacienteId) || "Paciente asignado"}</dd>
-                      <dt className="erp-secondary-text">Profesional</dt>
-                      <dd>{order.profesionalNombre || (order.profesionalUid ? "Profesional asignado" : "Sin profesional asignado")}</dd>
+                      <dt className="erp-secondary-text">{state === "en_uso" ? "Veterinario en atención" : "Profesional a cargo"}</dt>
+                      <dd>
+                        <strong>{professionalName || (order.profesionalUid ? "Nombre no registrado" : "Sin profesional asignado")}</strong>
+                      </dd>
                     </dl>
                     <Button type="button" variant="secondary" onClick={() => onOpenOrder(order)}
                       aria-label={`Ver orden de ${nombre}`}>Ver orden</Button>

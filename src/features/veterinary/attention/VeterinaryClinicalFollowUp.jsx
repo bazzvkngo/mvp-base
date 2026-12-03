@@ -5,6 +5,7 @@ import Button from "../../../components/ui/Button";
 import LoadingState from "../../../components/ui/LoadingState";
 import useBusinessFormat from "../../../hooks/useBusinessFormat";
 import {formatDate} from "../../../utils/formatters";
+import VeterinaryAppointmentHourField from "../agenda/VeterinaryAppointmentHourField";
 import {veterinaryAppointmentPath} from "../agenda/veterinaryAppointmentPresentation.mjs";
 import VeterinaryField from "../VeterinaryField";
 
@@ -37,7 +38,9 @@ export function getFollowUpFieldErrors({resultadoClinico, control, derivacion}, 
   return errors;
 }
 
-export function VeterinaryClinicalFollowUpFields({values, professionals, directoryError, onRetry, onChange, fieldErrors}) {
+export function VeterinaryClinicalFollowUpFields({
+  values, professionals, directoryError, onRetry, onChange, fieldErrors, controlAvailability, professionalUid,
+}) {
   const {resultadoClinico, control, derivacion} = values;
   if (resultadoClinico === "control") {
     return (
@@ -47,12 +50,13 @@ export function VeterinaryClinicalFollowUpFields({values, professionals, directo
         <div className="erp-form-grid">
           <VeterinaryField label="Fecha del control" required error={fieldErrors.controlFecha}>
             <input className="erp-control" name="controlFecha" type="date" value={control?.fecha ?? ""}
-              onChange={({target}) => onChange("control", {...control, fecha: target.value}, "controlFecha", "controlHora")} />
+              onChange={({target}) => onChange("control", {
+                ...control, fecha: target.value, ...(controlAvailability.configured && {hora: ""}),
+              }, "controlFecha", "controlHora")} />
           </VeterinaryField>
-          <VeterinaryField label="Hora del control" required error={fieldErrors.controlHora}>
-            <input className="erp-control" name="controlHora" type="time" value={control?.hora ?? ""}
-              onChange={({target}) => onChange("control", {...control, hora: target.value}, "controlHora")} />
-          </VeterinaryField>
+          <VeterinaryAppointmentHourField label="Hora del control" name="controlHora" availability={controlAvailability}
+            fecha={control?.fecha} profesionalUid={professionalUid} value={control?.hora} error={fieldErrors.controlHora}
+            onChange={({target}) => onChange("control", {...control, hora: target.value}, "controlHora")} />
         </div>
       </section>
     );

@@ -50,6 +50,9 @@ const UNGATED = {
     "cambiarCorreoUsuarioPlataforma", "editarUsuarioPlataforma", "eliminarEmpresaPermanentePlataforma"],
   // Consultas públicas con token o patente + RUT: no usan la sesión.
   publicos: ["consultarSeguimientoTaller", "getPublicQuoteProposal", "respondPublicQuoteProposal", "buscarSeguimientoTaller"],
+  // Agenda pública de Veterinaria: públicas a propósito, sin sesión. El negocio sale solo del token del enlace
+  // (no del cliente), no admiten roles de negocio y solo tocan la agenda pública de esa clínica.
+  agendaPublicaVeterinaria: ["consultarAgendaPublicaVeterinaria", "solicitarCitaVeterinariaPublica"],
 };
 const MUST_REJECT = new Set([...UNGATED.rechazanARol, ...UNGATED.plataforma]);
 

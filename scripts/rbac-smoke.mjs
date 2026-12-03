@@ -10,6 +10,7 @@ import {
   filterNavigationSections,
   getBusinessPathOptions,
   getDefaultBusinessPath,
+  getVeterinaryProfileScope,
   hasBusinessPermission,
   normalizeBusinessRole,
 } from "../src/domain/rbac.mjs";
@@ -393,6 +394,27 @@ assert.equal(getDefaultBusinessPath(assignedVeterinarian, veterinaryEnabled), "/
 assert.deepEqual(visibleVeterinaryTargets(assignedVeterinarian, veterinaryEnabled), ["/clinica-veterinaria"]);
 assert.deepEqual(visibleVeterinaryTargets(assignedVeterinarian, veterinaryDisabled), []);
 assert.equal(canAccessBusinessPath({...assignedVeterinarian, role: "TECNICO"}, "/clinica-veterinaria", veterinaryEnabled), false);
+for (const [moduleId, scope] of [["veterinaria_recepcion", "secretaria"], ["veterinaria_triage", "tecnico"]]) {
+  const staff = {role: "MEMBER", profileId: scope, modules: [moduleId]};
+  assert.equal(getVeterinaryProfileScope(staff), scope);
+  assert.equal(getVeterinaryProfileScope({...staff, profileId: ""}), null);
+  assert.equal(getVeterinaryProfileScope({...staff, modules: [...staff.modules, "veterinaria_asignada"]}), "asignado");
+  assert.equal(canAccessBusinessPath(staff, "/clinica-veterinaria", veterinaryEnabled), true);
+  assert.equal(getDefaultBusinessPath(staff, veterinaryEnabled), "/clinica-veterinaria");
+  assert.equal(canAccessBusinessPath(staff, "/clinica-veterinaria", veterinaryDisabled), false);
+  for (const path of ["/clinica-veterinaria/pacientes/uno", "/clinica-veterinaria/ordenes/uno/atencion", "/clientes", "/ventas", "/empleados"]) {
+    assert.equal(canAccessBusinessPath(staff, path, veterinaryEnabled), false, `${scope}: ${path}`);
+  }
+  for (const path of [
+    "/clinica-veterinaria/agenda", "/clinica-veterinaria/agenda/nueva", "/clinica-veterinaria/citas/uno",
+    "/clinica-veterinaria/ordenes", "/clinica-veterinaria/ordenes/recepcion", "/clinica-veterinaria/ordenes/emergencia",
+    "/clinica-veterinaria/ordenes/uno", "/clinica-veterinaria/recepcion/boxes", "/clinica-veterinaria/recepcion/clientes",
+    "/clinica-veterinaria/recepcion/pacientes/nuevo", "/clinica-veterinaria/ventas", "/clinica-veterinaria/ventas/nueva",
+  ]) {
+    assert.equal(canAccessBusinessPath(staff, path, veterinaryEnabled), scope === "secretaria", `${scope}: ${path}`);
+    assert.equal(canAccessBusinessPath(staff, path, veterinaryDisabled), false, `${scope} sin módulo: ${path}`);
+  }
+}
 assert.deepEqual(visibleVeterinaryTargets({role: "ADMIN"}, veterinaryDisabled), ["/clientes"]);
 assert.deepEqual(visibleVeterinaryTargets({role: "ADMIN"}, veterinaryEnabled), ["/clientes", "/clinica-veterinaria"]);
 for (const role of ["VENTAS", "TECNICO"]) {

@@ -11,15 +11,18 @@ import useBusinessFormat from "../../../hooks/useBusinessFormat";
 import {formatDate} from "../../../utils/formatters";
 import {triageLabels} from "../agenda/VeterinaryReceptionForm";
 import {
+  operarRecepcionVeterinaria,
   operarOrdenVeterinaria,
   subscribeToVeterinaryAttentions,
   subscribeToVeterinaryBoxes,
 } from "../data/veterinaryDataService";
 import {buildVeterinaryBoxBoard, veterinaryBoxKey} from "../domain/boxModel.mjs";
 import {VETERINARY_TRIAGE_PRIORITIES} from "../domain/receptionTriageModel.mjs";
+import VeterinaryAssignedTriage from "../office/VeterinaryAssignedTriage";
 import useVeterinaryPatientDirectory from "../useVeterinaryPatientDirectory";
 import {loadAssignableProfessionals, professionalOptionLabel} from "../veterinaryProfessionalOptions";
 import VeterinaryField from "../VeterinaryField";
+import VeterinaryStatusFilters from "../VeterinaryStatusFilters";
 import VeterinaryBoxes, {veterinaryBoxStatuses} from "./VeterinaryBoxes";
 import "../veterinary-lists.css";
 import "./veterinary-orders.css";
@@ -27,27 +30,48 @@ import "./veterinary-orders.css";
 const base = "/clinica-veterinaria";
 const ordersPath = base + "/ordenes";
 const orderPath = (id) => ordersPath + "/" + encodeURIComponent(id);
-const orderDetailPath = (order) => orderPath(order.id) + (order.estado === "en_espera" ? "" : "/atencion");
+const orderDetailPath = (order, office) =>
+  orderPath(order.id) + (!office && ["en_atencion", "finalizada"].includes(order.estado) ? "/atencion" : "");
 const originLabels = {cita: "Con cita", directa: "Sin cita", emergencia: "Emergencia"};
+const orderStateLabels = {en_espera: "En espera", en_atencion: "En atención", finalizada: "Finalizada", cancelada: "Cancelada"};
+const orderStatusGroups = [
+  ["en_espera", "En espera"],
+  ["en_atencion", "En atención"],
+  ["cancelada", "Canceladas"],
+  ["finalizada", "Finalizadas"],
+];
+const orderFilters = [...orderStatusGroups, ["todas", "Todas"]];
 const priorityRank = {urgente: 0, prioritaria: 1, normal: 2};
 const priorityVariants = {urgente: "danger", prioritaria: "warning", normal: "neutral"};
+const isPendingTriage = ({estado, triagePendiente}) => estado === "en_espera" && triagePendiente === true;
 
 function receivedTimestamp(order) {
   return order.recepcion?.recibidaEn ?? order.recibidoEn ?? order.creadoEn;
+}
+
+function receivedDate(order) {
+  const timestamp = receivedTimestamp(order);
+  return Number.isFinite(timestamp) ? new Date(timestamp) : timestamp?.toDate?.();
 }
 
 function sortQueue(left, right) {
   const priority = (priorityRank[left.triage?.prioridad] ?? 3) -
     (priorityRank[right.triage?.prioridad] ?? 3);
   if (priority) return priority;
-  const leftDate = receivedTimestamp(left)?.toDate?.();
-  const rightDate = receivedTimestamp(right)?.toDate?.();
+  const leftDate = receivedDate(left);
+  const rightDate = receivedDate(right);
   if (leftDate && rightDate && leftDate.toDateString() === rightDate.toDateString()) {
     const arrival = (left.recepcion?.horaLlegada || "").localeCompare(right.recepcion?.horaLlegada || "");
     if (arrival) return arrival;
   }
   return (leftDate?.getTime() ?? Number.MAX_SAFE_INTEGER) -
     (rightDate?.getTime() ?? Number.MAX_SAFE_INTEGER) || left.id.localeCompare(right.id);
+}
+
+function sortRecentOrders(left, right) {
+  const time = (order) =>
+    (order.finalizadaEn ?? order.canceladaEn)?.toMillis?.() ?? receivedDate(order)?.getTime() ?? 0;
+  return time(right) - time(left);
 }
 
 function orderError(failure, fallback) {
@@ -57,33 +81,45 @@ function orderError(failure, fallback) {
   ].includes(code) ? failure.message : fallback;
 }
 
-function OrderList({businessId, orders, names, professionalUid, boxes, boxError}) {
+function OrderList({businessId, orders, names, professionalUid, professionals, boxes, boxError, office = false, saveBox}) {
   const navigate = useNavigate();
   const {locale} = useBusinessFormat();
-  const waiting = orders.filter((order) => order.estado === "en_espera").sort(sortQueue);
-  const active = orders.filter((order) => order.estado === "en_atencion");
-  const closed = professionalUid ? orders.filter((order) => order.estado === "finalizada")
-    .sort((left, right) => (right.finalizadaEn?.toMillis?.() ?? 0) - (left.finalizadaEn?.toMillis?.() ?? 0)) : [];
+  const [statusFilter, setStatusFilter] = useState("en_espera");
+  const allStatuses = statusFilter === "todas";
+  const visibleGroups = orderStatusGroups
+    .filter(([status]) => allStatuses || status === statusFilter)
+    .map(([status, label]) => {
+      const items = orders.filter(({estado}) => estado === status);
+      if (status === "en_espera") items.sort(sortQueue);
+      if (status === "finalizada" || status === "cancelada") items.sort(sortRecentOrders);
+      return {status, label, items};
+    })
+    .filter(({items}) => items.length > 0);
+  const emptyMessage = allStatuses ? "No hay órdenes de atención." : "No hay órdenes con este estado.";
 
   function renderOrder(order) {
+    const pendingTriage = isPendingTriage(order);
     const priority = order.triage?.prioridad;
     const arrivalTime = order.recepcion?.horaLlegada;
     const reception = receivedTimestamp(order);
     return (
       <li key={order.id}>
         <p>
-          <Link to={orderDetailPath(order)}>
+          <Link to={orderDetailPath(order, office)}>
             {names.get(order.pacienteId) || "Paciente"}
           </Link>
           {triageLabels[priority] && <>{" "}<StatusBadge variant={priorityVariants[priority]}>{triageLabels[priority]}</StatusBadge></>}
+          {pendingTriage && <>{" "}<StatusBadge variant="warning">Pendiente de triage</StatusBadge></>}
         </p>
         <span className="erp-secondary-text">
           {originLabels[order.origen] || "Con cita"}
           {reception && " · " + formatDate(reception, locale)}
           {arrivalTime && " · " + arrivalTime}
-          {" · "}{order.box ? `Box: ${order.box}` : "Sin box"}
-          {order.tipoAtencion && " · " + order.tipoAtencion}
-          {" · "}{order.profesionalNombre || (order.profesionalUid ? "Profesional asignado" : "Sin profesional asignado")}
+          {!pendingTriage && <>
+            {" · "}{order.box ? `Box: ${order.box}` : "Sin box"}
+            {order.tipoAtencion && " · " + order.tipoAtencion}
+            {" · "}{order.profesionalNombre || (order.profesionalUid ? "Profesional asignado" : "Sin profesional asignado")}
+          </>}
         </span>
         {order.motivoConsulta && <span>{order.motivoConsulta}</span>}
       </li>
@@ -101,43 +137,33 @@ function OrderList({businessId, orders, names, professionalUid, boxes, boxError}
           <>
             <Button type="button" icon={Plus} onClick={() => navigate(ordersPath + "/recepcion")}>Recibir sin cita</Button>
             <Button type="button" icon={Siren} variant="secondary" onClick={() => navigate(ordersPath + "/emergencia")}>Nueva emergencia</Button>
-            <Button type="button" icon={ShoppingBasket} variant="secondary" onClick={() => navigate("/ventas/nueva")}>Venta directa</Button>
+            <Button type="button" icon={ShoppingBasket} variant="secondary"
+              onClick={() => navigate(office ? base + "/ventas/nueva" : "/ventas/nueva")}>Venta directa</Button>
           </>
         )}
       />
       {!professionalUid && <VeterinaryBoxes businessId={businessId} boxes={boxes} error={boxError}
-        names={names} onOpenOrder={(order) => navigate(orderDetailPath(order))} />}
-      {waiting.length === 0 && active.length === 0 && closed.length === 0 ? (
-        <EmptyState icon={ClipboardList} title={professionalUid ? "No hay órdenes asignadas" : "No hay órdenes activas"}
-          description={professionalUid ? "Las órdenes asignadas a tu cuenta aparecerán aquí." : "Recibe a un paciente desde su cita o registra su llegada sin cita."} />
-      ) : (
-        <>
-          {waiting.length > 0 && (
-            <section className="erp-panel">
-              <h2 className="erp-panel-title">En espera</h2>
-              <ul className="veterinary-record-list">{waiting.map(renderOrder)}</ul>
-            </section>
-          )}
-          {active.length > 0 && (
-            <section className="erp-panel">
-              <h2 className="erp-panel-title">En atención</h2>
-              <ul className="veterinary-record-list">{active.map(renderOrder)}</ul>
-            </section>
-          )}
-          {closed.length > 0 && (
-            <section className="erp-panel">
-              <h2 className="erp-panel-title">Finalizadas</h2>
-              <ul className="veterinary-record-list">{closed.map(renderOrder)}</ul>
-            </section>
-          )}
-        </>
-      )}
+        names={names} professionals={professionals} saveBox={saveBox} onOpenOrder={(order) => navigate(orderDetailPath(order, office))} />}
+      {professionalUid && <VeterinaryAssignedTriage key={businessId + ":" + professionalUid}
+        businessId={businessId} professionalUid={professionalUid} />}
+      <section className="erp-panel" aria-label="Listado de órdenes de atención">
+        <VeterinaryStatusFilters label="Filtrar órdenes por estado" options={orderFilters}
+          value={statusFilter} onChange={setStatusFilter} />
+        {visibleGroups.map(({status, label, items}) => (
+          <div key={status} className="veterinary-order-list__group">
+            {allStatuses && <h2 className="erp-panel-title">{label}</h2>}
+            <ul className="veterinary-record-list">{items.map(renderOrder)}</ul>
+          </div>
+        ))}
+        {visibleGroups.length === 0 && <p className="erp-secondary-text" role="status">{emptyMessage}</p>}
+      </section>
     </>
   );
 }
 
-function ReceiveOrder({businessId, patients, emergency}) {
+function ReceiveOrder({businessId, patients, emergency, office, saveOrder = operarOrdenVeterinaria}) {
   const navigate = useNavigate();
+  const sendsToTriage = office && !emergency;
   const activePatients = patients.filter((patient) => ["activo", undefined].includes(patient.estado));
   const id = useRef(null);
   const [form, setForm] = useState(() => ({
@@ -165,13 +191,13 @@ function ReceiveOrder({businessId, patients, emergency}) {
     setSaving(true);
     setError("");
     try {
-      const attentionId = await operarOrdenVeterinaria(businessId, id.current, "crearOrden", {
+      const attentionId = await saveOrder(businessId, id.current, "crearOrden", {
         ...form,
         horaLlegada: arrivalTime,
         origen: emergency ? "emergencia" : "directa",
         motivoConsulta: form.motivoConsulta.trim(),
       });
-      navigate(orderPath(attentionId));
+      if (attentionId) navigate(orderPath(attentionId));
     } catch (failure) {
       setError(orderError(failure, "No se pudo crear la orden de atención."));
     } finally {
@@ -182,9 +208,12 @@ function ReceiveOrder({businessId, patients, emergency}) {
   return (
     <section className="erp-panel">
       <h1>{emergency ? "Nueva emergencia" : "Recepción sin cita"}</h1>
+      {sendsToTriage && <p className="erp-secondary-text">
+        El paciente quedará pendiente de triage para el Técnico veterinario activo o, en su ausencia, para el Veterinario.
+      </p>}
       {activePatients.length === 0 ? (
         <EmptyState title="No hay pacientes activos" description="Registra al paciente antes de recibirlo."
-          action={{label: "Registrar paciente", onClick: () => navigate(base + "/pacientes/nuevo")}} />
+          action={{label: "Registrar paciente", onClick: () => navigate(base + (office ? "/recepcion" : "") + "/pacientes/nuevo")}} />
       ) : (
         <form className="erp-form" onSubmit={createOrder}>
           <div className="erp-form-grid">
@@ -197,7 +226,7 @@ function ReceiveOrder({businessId, patients, emergency}) {
             <VeterinaryField label="Hora de llegada" required>
               <input className="erp-control" type="time" name="horaLlegada" value={form.horaLlegada} onChange={change} required />
             </VeterinaryField>
-            <VeterinaryField label="Prioridad" required>
+            <VeterinaryField label={sendsToTriage ? "Prioridad inicial" : "Prioridad"} required>
               <select className="erp-control" name="prioridad" value={form.prioridad} onChange={change} required disabled={emergency}>
                 <option value="">Selecciona la prioridad registrada</option>
                 {VETERINARY_TRIAGE_PRIORITIES.map((value) => <option key={value} value={value}>{triageLabels[value]}</option>)}
@@ -209,14 +238,17 @@ function ReceiveOrder({businessId, patients, emergency}) {
             </VeterinaryField>
           </div>
           {error && <p role="alert">{error}</p>}
-          <Button type="submit" loading={saving}>Recibir y crear orden</Button>
+          <Button type="submit" loading={saving}>{sendsToTriage ? "Recibir y enviar a triage" : "Recibir y crear orden"}</Button>
         </form>
       )}
     </section>
   );
 }
 
-function AssignOrder({businessId, order, name, professionals = [], professionalUid, boxes, boxError}) {
+function AssignOrder({
+  businessId, order, name, professionals = [], professionalUid, boxes, boxError, office,
+  saveOrder = operarOrdenVeterinaria,
+}) {
   const navigate = useNavigate();
   const [form, setForm] = useState(() => ({
     box: order.box ?? "",
@@ -230,9 +262,9 @@ function AssignOrder({businessId, order, name, professionals = [], professionalU
   const selectedProfessional = professionals.find((member) => member.uid === form.profesionalUid);
   const selectedBoxKey = veterinaryBoxKey(form.box);
   const selectedBox = boxes?.find(({nombre}) => veterinaryBoxKey(nombre) === selectedBoxKey);
-  const boxAvailable = (box) => !box.order || box.order.id === order.id;
+  const boxAvailable = (box) => box.state === "libre" || box.order?.id === order.id;
   const selectedBoxAvailable = selectedBox && boxAvailable(selectedBox);
-  const assignedToCurrentUser = order.profesionalUid && order.profesionalUid === auth.currentUser?.uid;
+  const assignedToCurrentUser = !office && order.profesionalUid && order.profesionalUid === auth.currentUser?.uid;
   const canStart = assignedToCurrentUser && order.box && order.tipoAtencion && (professionalUid ||
     (selectedBoxKey === veterinaryBoxKey(order.box) && form.tipoAtencion.trim() === order.tipoAtencion &&
       form.profesionalUid === order.profesionalUid));
@@ -253,10 +285,10 @@ function AssignOrder({businessId, order, name, professionals = [], professionalU
     setError("");
     setNotice("");
     try {
-      await operarOrdenVeterinaria(businessId, order.id, "asignarOrden", {
+      await saveOrder(businessId, order.id, "asignarOrden", {
         ...form, box: selectedBox.nombre, tipoAtencion: form.tipoAtencion.trim(),
       });
-      setNotice("Asignación guardada.");
+      if (!office) setNotice("Asignación guardada.");
     } catch (failure) {
       setError(orderError(failure, "No se pudo guardar la asignación."));
     } finally {
@@ -291,17 +323,6 @@ function AssignOrder({businessId, order, name, professionals = [], professionalU
       setOperation("");
     }
   }
-  if (order.estado !== "en_espera") {
-    return (
-      <section className="erp-panel">
-        <h1>Orden de atención</h1>
-        <p>{name}</p>
-        {order.estado === "cancelada" ? <p>Orden cancelada.</p>
-          : <Button type="button" onClick={() => navigate(orderPath(order.id) + "/atencion")}>Ver atención</Button>}
-      </section>
-    );
-  }
-
   const summary = (
     <>
       <p><strong>{name}</strong>{" · "}{originLabels[order.origen] || "Con cita"}</p>
@@ -312,6 +333,61 @@ function AssignOrder({businessId, order, name, professionals = [], professionalU
       </p>
     </>
   );
+  const cancelButton = (
+    <Button type="button" variant="secondary" disabled={Boolean(operation)} onClick={() => setConfirmCancel(true)}>
+      Cancelar orden
+    </Button>
+  );
+  const cancellation = (
+    <div>
+      <p>¿Confirmas que quieres cancelar esta orden de atención?</p>
+      <div className="veterinary-order-actions">
+        <Button type="button" loading={operation === "cancel"} onClick={cancel}>Confirmar cancelación</Button>
+        <Button type="button" variant="secondary" disabled={Boolean(operation)} onClick={() => setConfirmCancel(false)}>Volver</Button>
+      </div>
+    </div>
+  );
+  if (isPendingTriage(order)) {
+    return (
+      <section className="erp-panel">
+        <h1>Orden de atención</h1>
+        {summary}
+        <p><StatusBadge variant="warning">Pendiente de triage</StatusBadge></p>
+        <p>El Técnico veterinario completa el triage y asigna la orden. Si la clínica no tiene un técnico activo,
+          un Veterinario puede completar el triage y quedarse a cargo de la atención.</p>
+        {error && <p role="alert">{error}</p>}
+        {!office && !professionalUid && (confirmCancel ? cancellation : cancelButton)}
+      </section>
+    );
+  }
+  if (office && !order.puedeAsignar) {
+    return (
+      <section className="erp-panel">
+        <h1>Orden de atención</h1>
+        {summary}
+        <p><StatusBadge>{orderStateLabels[order.estado] || "Registrada"}</StatusBadge></p>
+        <dl>
+          <dt>Box de atención</dt>
+          <dd>{order.box || "Sin asignar"}</dd>
+          <dt>Tipo de atención</dt>
+          <dd>{order.tipoAtencion || "Sin asignar"}</dd>
+          <dt>Profesional a cargo</dt>
+          <dd>{order.profesionalNombre || "Sin asignar"}</dd>
+        </dl>
+      </section>
+    );
+  }
+
+  if (order.estado !== "en_espera") {
+    return (
+      <section className="erp-panel">
+        <h1>Orden de atención</h1>
+        <p>{name}</p>
+        {order.estado === "cancelada" ? <p>Orden cancelada.</p>
+          : <Button type="button" onClick={() => navigate(orderPath(order.id) + "/atencion")}>Ver atención</Button>}
+      </section>
+    );
+  }
 
   if (professionalUid) {
     return (
@@ -386,20 +462,10 @@ function AssignOrder({businessId, order, name, professionals = [], professionalU
               <Button type="button" variant="secondary" loading={operation === "start"}
                 onClick={start} disabled={!canStart || operation === "assign"}>Iniciar atención</Button>
             )}
-            <Button type="button" variant="secondary" disabled={Boolean(operation)} onClick={() => setConfirmCancel(true)}>
-              Cancelar orden
-            </Button>
+            {!office && cancelButton}
           </div>
         )}
-        {confirmCancel && (
-          <div>
-            <p>¿Confirmas que quieres cancelar esta orden de atención?</p>
-            <div className="veterinary-order-actions">
-              <Button type="button" loading={operation === "cancel"} onClick={cancel}>Confirmar cancelación</Button>
-              <Button type="button" variant="secondary" disabled={Boolean(operation)} onClick={() => setConfirmCancel(false)}>Volver</Button>
-            </div>
-          </div>
-        )}
+        {confirmCancel && cancellation}
         {order.profesionalUid && !assignedToCurrentUser && (
           <p>El profesional asignado debe iniciar la atención desde su cuenta.</p>
         )}
@@ -408,9 +474,62 @@ function AssignOrder({businessId, order, name, professionals = [], professionalU
   );
 }
 
-export default function VeterinaryOrders({businessId, mode = "list", professionalUid}) {
+function VeterinaryOrderScreen({
+  businessId, mode, professionalUid, patients, orders, professionals, boxes, boxError,
+  office, saveOrder, saveBox, loading = false,
+}) {
   const {atencionId} = useParams();
   const navigate = useNavigate();
+  const names = new Map(patients.map((patient) => [patient.id, patient.nombre]));
+  const details = mode === "detail";
+  const reception = mode === "reception" || mode === "emergency";
+  const order = details ? orders.find((item) => item.id === atencionId) : null;
+
+  return (
+    <div className="erp-page">
+      {mode !== "list" && (
+        <nav aria-label="Órdenes de atención">
+          <Button type="button" variant="secondary" icon={ArrowLeft} onClick={() => navigate(ordersPath)}>
+            Volver a las órdenes
+          </Button>
+        </nav>
+      )}
+      {mode === "list" && <OrderList businessId={businessId} orders={orders} names={names} professionalUid={professionalUid}
+        professionals={professionals} boxes={boxes} boxError={boxError} office={office} saveBox={saveBox} />}
+      {reception && <ReceiveOrder key={mode} businessId={businessId} patients={patients} emergency={mode === "emergency"}
+        office={office} saveOrder={saveOrder} />}
+      {details && (order
+        ? <AssignOrder key={order.id} businessId={businessId} order={order}
+          name={names.get(order.pacienteId) || "Paciente"} professionals={professionals ?? []} professionalUid={professionalUid}
+          boxes={boxes} boxError={boxError} office={office} saveOrder={saveOrder} />
+        : loading ? <LoadingState variant="section" label="Cargando orden de atención..." />
+          : <p className="erp-empty-state">Orden de atención no encontrada.</p>)}
+    </div>
+  );
+}
+
+export function VeterinaryOfficeOrders({businessId, mode = "list", orders, patients, professionals, boxes, submit, refresh, loading}) {
+  async function saveOrder(_businessId, atencionId, operation, atencion) {
+    let message = "Asignación guardada.";
+    if (operation === "crearOrden") {
+      message = atencion.origen === "directa"
+        ? "Paciente recibido. Está en la lista de triage."
+        : "Paciente recibido. Completa la asignación de la orden.";
+    }
+    const saved = await submit(operation, {atencionId, atencion}, message);
+    return saved ? atencionId : null;
+  }
+
+  async function saveBox(currentBusinessId, nombre) {
+    await operarRecepcionVeterinaria(currentBusinessId, "agregarBox", {nombre});
+    refresh();
+  }
+
+  return <VeterinaryOrderScreen office businessId={businessId} mode={mode} orders={orders} patients={patients}
+    professionals={professionals} boxes={boxes} saveOrder={saveOrder} saveBox={saveBox} loading={loading} />;
+}
+
+export default function VeterinaryOrders({businessId, mode = "list", professionalUid}) {
   const reception = mode === "reception" || mode === "emergency";
   const details = mode === "detail";
   const [orders, setOrders] = useState(null);
@@ -427,22 +546,27 @@ export default function VeterinaryOrders({businessId, mode = "list", professiona
       setBoxCatalog(items);
       setBoxError("");
     }, () => setBoxError("No se pudieron consultar los boxes de atención.")) : null;
-    let active = true;
-    if (details && !professionalUid) {
-      loadAssignableProfessionals(businessId)
-        .then((items) => {
-          if (active) setProfessionals(items);
-        })
-        .catch(() => {
-          if (active) setError("No se pudieron consultar los profesionales de la clínica.");
-        });
-    }
     return () => {
-      active = false;
       stopOrders?.();
       stopBoxes?.();
     };
-  }, [businessId, reception, details, professionalUid]);
+  }, [businessId, reception, professionalUid]);
+
+  const boxes = boxCatalog && orders && buildVeterinaryBoxBoard(boxCatalog, orders);
+  const needsProfessionalNames = mode === "list" && Boolean(boxes?.some(({order}) => order?.profesionalUid &&
+    (typeof order.profesionalNombre !== "string" || !order.profesionalNombre.trim())));
+  useEffect(() => {
+    if (!businessId || professionalUid || (!details && !needsProfessionalNames)) return;
+    let active = true;
+    loadAssignableProfessionals(businessId)
+      .then((items) => {
+        if (active) setProfessionals(items);
+      })
+      .catch(() => {
+        if (active && details) setError("No se pudieron consultar los profesionales de la clínica.");
+      });
+    return () => { active = false; };
+  }, [businessId, details, needsProfessionalNames, professionalUid]);
 
   if (!businessId) return <p role="alert">Selecciona una empresa activa.</p>;
   if (error || patientError) return <p role="alert">{error || patientError}</p>;
@@ -450,26 +574,6 @@ export default function VeterinaryOrders({businessId, mode = "list", professiona
     return <LoadingState variant="section" label="Cargando órdenes de atención..." />;
   }
 
-  const names = new Map(patients.map((patient) => [patient.id, patient.nombre]));
-  const order = details ? orders.find((item) => item.id === atencionId) : null;
-  const boxes = boxCatalog && buildVeterinaryBoxBoard(boxCatalog, orders);
-  return (
-    <div className="erp-page">
-      {mode !== "list" && (
-        <nav aria-label="Órdenes de atención">
-          <Button type="button" variant="secondary" icon={ArrowLeft} onClick={() => navigate(ordersPath)}>
-            Volver a las órdenes
-          </Button>
-        </nav>
-      )}
-      {mode === "list" && <OrderList businessId={businessId} orders={orders} names={names} professionalUid={professionalUid}
-        boxes={boxes} boxError={boxError} />}
-      {reception && <ReceiveOrder businessId={businessId} patients={patients} emergency={mode === "emergency"} />}
-      {details && (order
-        ? <AssignOrder key={order.id} businessId={businessId} order={order}
-          name={names.get(order.pacienteId) || "Paciente"} professionals={professionals ?? []} professionalUid={professionalUid}
-          boxes={boxes} boxError={boxError} />
-        : <p className="erp-empty-state">Orden de atención no encontrada.</p>)}
-    </div>
-  );
+  return <VeterinaryOrderScreen businessId={businessId} mode={mode} professionalUid={professionalUid}
+    patients={patients} orders={orders} professionals={professionals} boxes={boxes} boxError={boxError} />;
 }

@@ -255,16 +255,38 @@ function withoutHiddenCoreItems(sections, hiddenCorePaths) {
     .filter((section) => section.items.length > 0);
 }
 
-export function buildNavigationSections(registry = VERTICAL_MODULES, {primaryModules = [], hiddenCorePaths = []} = {}) {
+function withVeterinaryReceptionItems(sections, module, coreSalesVisible) {
+  const {basePath} = module;
+  function entry(path, label, icon) {
+    const to = `${basePath}/${path}`;
+    return {to, label, title: label, icon, activeWhen: (pathname) => pathname === to || pathname.startsWith(`${to}/`)};
+  }
+  const operations = buildModuleChildren(module)
+    .filter(({to}) => to !== `${basePath}/pacientes`)
+    .map((item) => item.to === `${basePath}/agenda`
+      ? {...item, activeWhen: (pathname) => item.activeWhen(pathname) || pathname.startsWith(`${basePath}/citas/`)}
+      : item);
+  const sales = entry("ventas", coreSalesVisible ? "Ventas de Veterinaria" : "Ventas", ReceiptText);
+  const withSales = sections.map((section) => section.label === "Comercial"
+    ? {...section, items: [...section.items, sales]}
+    : section);
+  return withPrimaryModuleItems(withSales, [...operations, entry("recepcion", "Recepción veterinaria", ClipboardList)]);
+}
+
+export function buildNavigationSections(registry = VERTICAL_MODULES, {
+  primaryModules = [], hiddenCorePaths = [], veterinaryScope, coreSalesVisible = false,
+} = {}) {
   if (!registry.length) return withoutHiddenCoreItems(navigationSections, hiddenCorePaths);
+  const receptionModule = veterinaryScope === "secretaria" && registry.find(({id}) => id === "veterinaria");
   const primaryIds = new Set(Array.isArray(primaryModules) ? primaryModules : []);
-  const primary = registry.filter((module) => primaryIds.has(module.id));
-  const rest = registry.filter((module) => !primaryIds.has(module.id));
+  const primary = registry.filter((module) => module !== receptionModule && primaryIds.has(module.id));
+  const rest = registry.filter((module) => module !== receptionModule && !primaryIds.has(module.id));
   const modulesSections = rest.length ?
     [{label: "Módulos", items: rest.map(buildModuleEntry)}] :
     [];
   const primaryItems = primary.flatMap(buildPrimaryModuleItems);
-  const coreSections = withoutHiddenCoreItems(withPrimaryModuleItems(navigationSections, primaryItems), hiddenCorePaths).flatMap((section) =>
+  const sections = receptionModule ? withVeterinaryReceptionItems(navigationSections, receptionModule, coreSalesVisible) : navigationSections;
+  const coreSections = withoutHiddenCoreItems(withPrimaryModuleItems(sections, primaryItems), hiddenCorePaths).flatMap((section) =>
     section.label === "Cuenta" ? [...modulesSections, section] : [section]
   );
   return coreSections;
@@ -348,6 +370,12 @@ export function getRouteMeta(pathname) {
   // la barra muestra el nombre del módulo en vez de la marca.
   const veterinary = VERTICAL_MODULES.find((module) => module.id === "veterinaria");
   if (veterinary && pathname.startsWith(`${veterinary.basePath}/`)) {
+    if (pathname === `${veterinary.basePath}/recepcion` || pathname.startsWith(`${veterinary.basePath}/recepcion/`)) {
+      return {title: "Recepción veterinaria"};
+    }
+    if (pathname === `${veterinary.basePath}/ventas` || pathname.startsWith(`${veterinary.basePath}/ventas/`)) {
+      return {title: "Ventas"};
+    }
     return { title: veterinary.label };
   }
 

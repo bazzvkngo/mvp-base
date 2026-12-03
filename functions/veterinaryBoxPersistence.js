@@ -13,14 +13,19 @@ function veterinaryBoxId(key) {
 }
 
 async function guardarBoxVeterinarioHandler(request, dependencies) {
-  const {db, HttpsError, FieldValue, requireBusinessAccess} = dependencies;
+  const {db, HttpsError, requireBusinessAccess} = dependencies;
   const {businessId, businessRef, uid} = await requireBusinessAccess(request, {db, HttpsError}, {
     roles: BOX_MANAGEMENT_ROLES,
     requiredVerticalModule: "veterinaria",
   });
+  return createVeterinaryBox(request.data?.nombre, {...dependencies, businessId, businessRef, uid});
+}
 
+async function createVeterinaryBox(input, {
+  db, HttpsError, FieldValue, businessId, businessRef, uid, readTransaction = (tx, ref) => tx.getAll(ref),
+}) {
   const {normalizeVeterinaryBoxName, veterinaryBoxKey, VETERINARY_BOX_NAME_LIMIT} = await importVeterinaryModel("boxModel");
-  const nombre = normalizeVeterinaryBoxName(request.data?.nombre);
+  const nombre = normalizeVeterinaryBoxName(input);
   if (!nombre || nombre.length > VETERINARY_BOX_NAME_LIMIT) {
     throw new HttpsError("invalid-argument", "Ingresa un nombre de hasta " + VETERINARY_BOX_NAME_LIMIT + " caracteres.");
   }
@@ -28,7 +33,8 @@ async function guardarBoxVeterinarioHandler(request, dependencies) {
   const boxRef = businessRef.collection("boxesVeterinarios").doc(boxId);
 
   await db.runTransaction(async (tx) => {
-    if ((await tx.get(boxRef)).exists) {
+    const [box] = await readTransaction(tx, boxRef);
+    if (box.exists) {
       throw new HttpsError("already-exists", "Ya existe un box con ese nombre.");
     }
     const stamp = FieldValue.serverTimestamp();
@@ -39,4 +45,4 @@ async function guardarBoxVeterinarioHandler(request, dependencies) {
   return {boxId};
 }
 
-module.exports = {guardarBoxVeterinarioHandler, veterinaryBoxId};
+module.exports = {createVeterinaryBox, guardarBoxVeterinarioHandler, veterinaryBoxId};

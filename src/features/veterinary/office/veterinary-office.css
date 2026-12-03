@@ -1,0 +1,44 @@
+.veterinary-office__stack {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.veterinary-office .erp-form:not(.veterinary-patient-form *),
+.veterinary-office .erp-form-grid:not(.veterinary-patient-form *) {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.veterinary-office .erp-form-grid:not(.veterinary-patient-form *) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--space-10) * 6)), 1fr));
+}
+
+.veterinary-office__boxes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.veterinary-record-list > .veterinary-office__record {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+
+.veterinary-office__record-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.veterinary-office__attendance-confirmation {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.veterinary-office__attendance-confirmation p {
+  margin: 0;
+}

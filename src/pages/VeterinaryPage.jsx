@@ -8,6 +8,7 @@ function VeterinaryPage({
   countryCode,
   role,
   professionalUid,
+  staffScope,
 }) {
   return (
     <VeterinaryRoutes
@@ -15,6 +16,7 @@ function VeterinaryPage({
       countryCode={countryCode}
       role={role}
       professionalUid={professionalUid}
+      staffScope={staffScope}
     />
   );
 }

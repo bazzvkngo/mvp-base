@@ -59,6 +59,7 @@ function Summary({professional, tiles}) {
 
 export default function VeterinaryHomeView({
   appointments, attentions, patients, professional = false, loading = false, loadingLabel, error = "", children,
+  patientsPath = `${base}/pacientes`, reception = false,
 }) {
   const navigate = useNavigate();
   const now = useNow();
@@ -69,17 +70,19 @@ export default function VeterinaryHomeView({
   const tiles = useMemo(() => veterinaryHomeTiles(data), [data]);
   const attention = useMemo(() => veterinaryAttentionItems(data), [data]);
   const activity = useMemo(() => veterinaryTodayActivity(data), [data]);
+  const orderLink = (to) => reception && to.startsWith(`${base}/ordenes/`) ? to.replace(/\/atencion$/, "") : to;
 
   const body = <>
     <HomeTiles label="Indicadores de la clínica">
       <HomeTile icon={CalendarDays} tone="info" value={tiles.citasHoy} label="Citas de hoy" to={`${base}/agenda`} />
       <HomeTile icon={Clock} tone="warning" value={tiles.enEspera} label="En espera" to={`${base}/ordenes`} />
       <HomeTile icon={Stethoscope} tone="info" value={tiles.enAtencion} label="En atención" to={`${base}/ordenes`} />
-      <HomeTile icon={PawPrint} tone="success" value={tiles.pacientes} label={professional ? "Mis pacientes" : "Pacientes"} to={`${base}/pacientes`} />
+      <HomeTile icon={PawPrint} tone="success" value={tiles.pacientes} label={professional ? "Mis pacientes" : "Pacientes"} to={patientsPath} />
     </HomeTiles>
 
     <HomeSplit>
-      <HomeAttentionPanel id="veterinary-attention-title" title="Requiere atención" icons={ATTENTION_ICONS} items={attention}
+      <HomeAttentionPanel id="veterinary-attention-title" title="Requiere atención" icons={ATTENTION_ICONS}
+        items={attention.map((item) => ({...item, to: orderLink(item.to)}))}
         emptyText={professional ? "Todo al día: no tienes pendientes." : "Todo al día: no hay pendientes en la clínica."} />
       <VeterinaryDailyAppointments appointments={data.appointments} patients={data.patients} />
     </HomeSplit>
@@ -88,7 +91,7 @@ export default function VeterinaryHomeView({
       items={activity.map((entry) => ({
         key: entry.id,
         time: timeLabel(entry.at),
-        content: <><Link to={entry.to}>{entry.name}</Link>{" · "}{entry.status}{entry.priority ? ` · ${entry.priority}` : ""}</>,
+        content: <><Link to={orderLink(entry.to)}>{entry.name}</Link>{" · "}{entry.status}{entry.priority ? ` · ${entry.priority}` : ""}</>,
       }))} />
     {children}
   </>;
@@ -104,7 +107,7 @@ export default function VeterinaryHomeView({
           <Button type="button" variant="secondary" icon={ClipboardList} onClick={() => navigate(`${base}/ordenes`)}>Mis órdenes</Button>
         </>
         : <>
-          <Button type="button" icon={Plus} onClick={() => navigate(`${base}/pacientes/nuevo`)}>Registrar paciente</Button>
+          <Button type="button" icon={Plus} onClick={() => navigate(`${patientsPath}/nuevo`)}>Registrar paciente</Button>
           <Button type="button" variant="secondary" icon={CalendarDays} onClick={() => navigate(`${base}/agenda`)}>Ver agenda</Button>
           <Button type="button" variant="secondary" icon={ClipboardList} onClick={() => navigate(`${base}/ordenes`)}>Ver órdenes de atención</Button>
         </>} />

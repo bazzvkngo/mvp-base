@@ -11,14 +11,16 @@ import {
   BUSINESS_MEMBER_ROLE_LABELS,
   BUSINESS_MEMBER_STATUS_LABELS,
   MANAGEABLE_BUSINESS_MEMBER_ROLES,
+  VETERINARY_EMPLOYEE_PRESETS,
   businessMemberProfileLabel,
   canManageBusinessMembers,
   canReadBusinessMembers,
   getEmployeeProfileModules,
+  getEmployeePresetStatus,
   isValidBusinessMemberEmail,
   normalizeBusinessMemberEmail,
 } from "../domain/businessMemberModel.mjs";
-import {BUSINESS_MODULE_LABELS} from "../domain/rbac.mjs";
+import {BUSINESS_MODULE_LABELS, VETERINARY_PROFILE_MODULES} from "../domain/rbac.mjs";
 import {
   INVITATION_SENT_MESSAGE,
   adaptBusinessInvitation,
@@ -32,6 +34,7 @@ import {
   eliminarPerfilEmpleado,
   listarMiembrosNegocio,
   listarPerfilesEmpleados,
+  prepararPerfilesVeterinaria,
 } from "../services/businessMemberService.js";
 import {
   createRequestId,
@@ -45,6 +48,13 @@ import "../features/employees/employees.css";
 const MODULE = getRouteMeta("/empleados");
 
 const PREDEFINED_PROFILES = ["OWNER", ...MANAGEABLE_BUSINESS_MEMBER_ROLES];
+const VETERINARIAN_PRESET = VETERINARY_EMPLOYEE_PRESETS.find(
+  (preset) => preset.modulos.includes(VETERINARY_PROFILE_MODULES.asignado)
+);
+const VETERINARY_ONLY_MODULES = Object.values(VETERINARY_PROFILE_MODULES);
+const generatedVeterinaryModule = (id) => VETERINARY_PROFILE_MODULES[/^vet_preset_(secretaria|tecnico)(?:_\d+)?$/.exec(id)?.[1]];
+const isGeneratedVeterinaryProfile = ({id}) => Boolean(generatedVeterinaryModule(id));
+const isReadyVeterinaryProfile = ({id, modulos}) => modulos.length === 1 && modulos[0] === generatedVeterinaryModule(id);
 const PREDEFINED_PROFILE_DESCRIPTIONS = Object.freeze({
   OWNER: "Acceso completo al negocio, incluida la administración de miembros y perfiles.",
   ADMIN: "Acceso amplio a los módulos del negocio, salvo funciones reservadas al propietario. No ve ganancia, margen ni balance.",
@@ -60,7 +70,9 @@ const PREDEFINED_PROFILE_DESCRIPTIONS = Object.freeze({
 const MODULE_GROUPS = Object.freeze([
   {id: "inicio", label: "Inicio", modules: ["reportes"]},
   {id: "comercial", label: "Comercial", modules: ["clientes", "cotizaciones", "ventas"]},
-  {id: "operacion", label: "Operación", modules: ["trabajos", "inventario", "veterinaria_asignada"]},
+  {id: "operacion", label: "Operación", modules: [
+    "trabajos", "inventario", "veterinaria_asignada", "veterinaria_recepcion", "veterinaria_triage",
+  ]},
   {id: "abastecimiento", label: "Abastecimiento", modules: ["proveedores", "ordenes_compra", "recepciones", "compras"]},
   {id: "gestion", label: "Gestión", modules: ["empresa", "empleados"]},
 ]);
@@ -88,31 +100,81 @@ const decodeSelection = (value) => value.startsWith("profile:")
   ? {rol: "MEMBER", profileId: value.slice(8)}
   : {rol: value.slice(5), profileId: ""};
 
-function ProfileOptions({profiles, actorRole}) {
+function ProfileOptions({profiles, veterinaryProfiles, actorRole, currentProfile}) {
   return <>
     <optgroup label="Perfiles predefinidos">
       {MANAGEABLE_BUSINESS_MEMBER_ROLES
         .filter((item) => actorRole === "OWNER" || item !== "ADMIN")
         .map((item) => <option key={item} value={`role:${item}`}>{BUSINESS_MEMBER_ROLE_LABELS[item]}</option>)}
     </optgroup>
+    {veterinaryProfiles.length > 0 && <optgroup label="Perfiles de Veterinaria">
+      {veterinaryProfiles.map((item) => <option key={item.id} value={`profile:${item.id}`}>{item.nombre}</option>)}
+    </optgroup>}
     {profiles.length > 0 && <optgroup label="Perfiles personalizados">
       {profiles.map((item) => <option key={item.id} value={`profile:${item.id}`}>{item.nombre}</option>)}
+    </optgroup>}
+    {currentProfile && <optgroup label="Perfil actual">
+      <option value={`profile:${currentProfile.id}`} disabled>{currentProfile.nombre}</option>
     </optgroup>}
   </>;
 }
 
-function MemberActions({member, profiles, actorRole, currentUserUid, busy, onProfile, onStatus}) {
+function MemberActions({member, profiles, veterinaryProfiles, actorRole, currentUserUid, loading, busy, onProfile, onStatus}) {
   if (member.rol === "OWNER") return <span className="employees-readonly-label">Solo lectura</span>;
   const self = member.uid === currentUserUid;
+  const currentProfile = member.profileId &&
+    ![...profiles, ...veterinaryProfiles].some((item) => item.id === member.profileId)
+    ? {id: member.profileId, nombre: profileLabel(member)}
+    : null;
   return <div className="employees-actions">
-    <select aria-label={`Perfil de ${memberName(member)}`} value={selectionFor(member)} disabled={busy || self} onChange={(event) => onProfile(member, event.target.value)}>
-      <ProfileOptions profiles={profiles} actorRole={actorRole} />
+    <select aria-label={`Perfil de ${memberName(member)}`} value={selectionFor(member)} disabled={busy || loading || self} onChange={(event) => onProfile(member, event.target.value)}>
+      <ProfileOptions profiles={profiles} veterinaryProfiles={veterinaryProfiles} actorRole={actorRole} currentProfile={currentProfile} />
     </select>
     <Button type="button" variant={member.estado === "activo" ? "ghost-danger" : "secondary"} loading={busy} disabled={self} onClick={() => onStatus(member)}>
       {busy ? "Procesando..." : member.estado === "activo" ? "Desactivar" : "Reactivar"}
     </Button>
     {self && <small>Tu propio acceso no se modifica aquí.</small>}
   </div>;
+}
+
+function VeterinaryProfilesPanel({profiles, veterinaryProfiles, creatingPreset, onAdd, onEdit, onDelete}) {
+  const veterinarianStatus = getEmployeePresetStatus(profiles, VETERINARIAN_PRESET);
+  return (
+    <section className="employees-profiles__section" aria-labelledby="veterinary-profiles-title">
+      <header className="employees-panel-header">
+        <div>
+          <h2 id="veterinary-profiles-title" className="erp-panel-title">Perfiles para Veterinaria</h2>
+          <p className="erp-secondary-text">Recepción veterinaria y Técnico veterinario quedan disponibles automáticamente al invitar a alguien o cambiar su acceso.</p>
+        </div>
+      </header>
+      <div className="erp-table-region">
+        <table className="erp-table employees-table employees-profiles-table">
+          <thead><tr><th>Perfil</th><th>Qué puede hacer</th><th>Disponibilidad</th></tr></thead>
+          <tbody>
+            {veterinaryProfiles.map((profile) => (
+              <tr key={profile.id}>
+                <td><strong>{profile.nombre}</strong></td>
+                <td>{profile.descripcion}</td>
+                <td>
+                  <span className="erp-secondary-text">Listo para asignar</span>
+                  {!isGeneratedVeterinaryProfile(profile) && <ProfileRowActions profile={profile} onEdit={onEdit} onDelete={onDelete} />}
+                </td>
+              </tr>
+            ))}
+            <tr>
+              <td><strong>{VETERINARIAN_PRESET.nombre}</strong></td>
+              <td>{VETERINARIAN_PRESET.descripcion}</td>
+              <td>{veterinarianStatus === "disponible"
+                ? <Button type="button" variant="secondary" loading={creatingPreset}
+                  onClick={onAdd} aria-label="Agregar perfil Veterinario">Agregar perfil</Button>
+                : <span className="erp-secondary-text">{veterinarianStatus === "creado" ? "Listo para asignar" : "Nombre ocupado por otro perfil"}</span>}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 }
 
 function ProfileRowActions({profile, onEdit, onDelete}) {
@@ -124,13 +186,14 @@ function ProfileRowActions({profile, onEdit, onDelete}) {
 
 // Una tabla compacta por tipo de perfil. Si la carga falló y no hay perfiles propios, la sección
 // de personalizados no se dibuja: el aviso de error con Reintentar ya está arriba y no se muestra un falso vacío.
-function ProfilesPanel({profiles, availableModules, canManage, loadFailed, onCreate, onEdit, onDelete}) {
+function ProfilesPanel({profiles, availableModules, canManage, loadFailed, onCreate, onEdit, onDelete, veterinaryPresets}) {
   const showCustom = !(loadFailed && profiles.length === 0);
   return <section className="erp-panel employees-profiles">
     <section className="employees-profiles__section" aria-labelledby="system-profiles-title">
       <header className="employees-panel-header"><div><h2 id="system-profiles-title" className="erp-panel-title">Perfiles del sistema</h2><p className="erp-secondary-text">Son perfiles fijos y no se pueden modificar. Los asignas al invitar a alguien o desde la pestaña Empleados (Propietario no se asigna y Administrador solo lo asigna el propietario).</p></div></header>
       <div className="erp-table-region"><table className="erp-table employees-table employees-profiles-table"><thead><tr><th>Perfil</th><th>Qué puede ver</th></tr></thead><tbody>{PREDEFINED_PROFILES.map((role) => <tr key={role}><td><span className="employees-profile-name"><span className="employees-profile-lock" role="img" aria-label="Perfil protegido" title="Perfil protegido"><AppIcon icon={Lock} size={14} /></span><strong>{BUSINESS_MEMBER_ROLE_LABELS[role]}</strong></span></td><td><p className="employees-profile-text" title={PREDEFINED_PROFILE_DESCRIPTIONS[role]}>{PREDEFINED_PROFILE_DESCRIPTIONS[role]}</p></td></tr>)}</tbody></table></div>
     </section>
+    {veterinaryPresets}
     {showCustom && <section className="employees-profiles__section" aria-labelledby="custom-profiles-title">
       <header className="employees-panel-header"><div><h2 id="custom-profiles-title" className="erp-panel-title">Perfiles personalizados</h2><p className="erp-secondary-text">Crea perfiles propios y asígnalos igual que los del sistema.</p></div>{canManage && <Button type="button" icon={ShieldCheck} onClick={onCreate}>Crear perfil</Button>}</header>
       {profiles.length > 0
@@ -144,14 +207,17 @@ function ProfilesPanel({profiles, availableModules, canManage, loadFailed, onCre
   </section>;
 }
 
-export default function EmployeesPage({businessId, role, currentUserUid = "", enabledModules}) {
+export default function EmployeesPage({businessId, role, currentUserUid = "", enabledModules, businessVerified}) {
   const emailRef = useRef(null);
   const profileNameRef = useRef(null);
+  const dataLoadId = useRef(0);
   const [tab, setTab] = useState("employees");
   const [members, setMembers] = useState([]);
   const [profiles, setProfiles] = useState([]);
+  const [veterinaryProfileIds, setVeterinaryProfileIds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [veterinaryProfilesError, setVeterinaryProfilesError] = useState(false);
   const [feedback, setFeedback] = useState({text: "", error: false});
   const [addOpen, setAddOpen] = useState(false);
   const [email, setEmail] = useState("");
@@ -168,23 +234,57 @@ export default function EmployeesPage({businessId, role, currentUserUid = "", en
   const [profileForm, setProfileForm] = useState({nombre: "", descripcion: "", modulos: []});
   const [profileError, setProfileError] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
+  const [creatingPreset, setCreatingPreset] = useState(false);
   // Desactivar un acceso y eliminar un perfil piden confirmación con un diálogo de la app (sin confirm() nativo).
   const [pendingAction, setPendingAction] = useState(null);
   const [confirmingAction, setConfirmingAction] = useState(false);
   const canRead = canReadBusinessMembers(role);
   const canManage = canManageBusinessMembers(role);
+  const veterinaryProfilesEnabled = Boolean(businessVerified && enabledModules?.includes("veterinaria"));
+  const canPrepareVeterinaryProfiles = canManage && veterinaryProfilesEnabled;
+  const veterinaryProfiles = veterinaryProfilesEnabled
+    ? profiles.filter((profile) => veterinaryProfileIds.includes(profile.id) ||
+      (veterinaryProfilesError && isReadyVeterinaryProfile(profile)))
+    : [];
+  const customProfiles = profiles.filter((profile) =>
+    !isGeneratedVeterinaryProfile(profile) && !veterinaryProfiles.some((item) => item.id === profile.id)
+  );
+  const assignableCustomProfiles = customProfiles.filter((profile) =>
+    veterinaryProfilesEnabled || !profile.modulos.every((moduleId) => VETERINARY_ONLY_MODULES.includes(moduleId))
+  );
   const availableModules = getEmployeeProfileModules(enabledModules);
   const selectedModules = profileForm.modulos.filter((moduleId) => availableModules.includes(moduleId));
 
   const loadData = useCallback(async () => {
+    const requestId = ++dataLoadId.current;
     if (!businessId || !canRead) { setMembers([]); setProfiles([]); setLoading(false); return; }
-    setLoading(true); setLoadError("");
-    try {
-      const [nextMembers, nextProfiles] = await Promise.all([listarMiembrosNegocio(businessId), listarPerfilesEmpleados(businessId)]);
-      setMembers(nextMembers); setProfiles(nextProfiles);
-    } catch (error) { setLoadError(cleanError(error, "No pudimos cargar empleados y perfiles.")); }
-    finally { setLoading(false); }
-  }, [businessId, canRead]);
+    setLoading(true); setLoadError(""); setVeterinaryProfilesError(false);
+    const loadProfiles = async () => {
+      let preparedIds = [];
+      let preparationFailed = false;
+      if (canPrepareVeterinaryProfiles) {
+        try {
+          const prepared = await prepararPerfilesVeterinaria(businessId);
+          preparedIds = prepared.map((item) => item.id);
+        } catch {
+          preparationFailed = true;
+        }
+      }
+      return {profiles: await listarPerfilesEmpleados(businessId), preparedIds, preparationFailed};
+    };
+    const [nextMembers, nextProfiles] = await Promise.allSettled([listarMiembrosNegocio(businessId), loadProfiles()]);
+    if (requestId !== dataLoadId.current) return;
+    if (nextMembers.status === "fulfilled") setMembers(nextMembers.value);
+    if (nextProfiles.status === "fulfilled") {
+      const {profiles, preparedIds, preparationFailed} = nextProfiles.value;
+      setProfiles(profiles);
+      setVeterinaryProfilesError(preparationFailed);
+      if (!preparationFailed) setVeterinaryProfileIds(preparedIds);
+    }
+    const failed = [nextMembers, nextProfiles].find((result) => result.status === "rejected");
+    if (failed) setLoadError(cleanError(failed.reason, "No pudimos cargar empleados y perfiles."));
+    setLoading(false);
+  }, [businessId, canRead, canPrepareVeterinaryProfiles]);
   useEffect(() => { loadData(); }, [loadData]);
 
   // Las invitaciones se cargan aparte: si fallan, la tabla de miembros no se ve afectada.
@@ -208,6 +308,7 @@ export default function EmployeesPage({businessId, role, currentUserUid = "", en
 
   const inviteMember = async (event) => {
     event.preventDefault();
+    if (loading) return;
     if (!isValidBusinessMemberEmail(email)) { setEmailError("Ingresa un correo válido."); return; }
     const selected = decodeSelection(newSelection);
     setAdding(true); setEmailError("");
@@ -294,10 +395,33 @@ export default function EmployeesPage({businessId, role, currentUserUid = "", en
   };
   const pendingIsDeactivate = pendingAction?.type === "deactivate";
 
+  const addVeterinarianPreset = async () => {
+    if (!canPrepareVeterinaryProfiles || creatingPreset || getEmployeePresetStatus(profiles, VETERINARIAN_PRESET) !== "disponible") return;
+    setCreatingPreset(true);
+    try {
+      await crearPerfilEmpleado(businessId, VETERINARIAN_PRESET);
+      setFeedback({text: "El perfil Veterinario quedó listo para asignar.", error: false});
+      await loadData();
+    } catch (error) {
+      setFeedback({text: cleanError(error, "No pudimos agregar el perfil."), error: true});
+      if (error?.code === "functions/already-exists") await loadData();
+    } finally {
+      setCreatingPreset(false);
+    }
+  };
+  const profilePanel = loading
+    ? <section className="erp-panel"><SkeletonRegion label="Cargando perfiles..."><SkeletonTable columns={2} rows={5} twoLine /></SkeletonRegion></section>
+    : <ProfilesPanel profiles={customProfiles} availableModules={availableModules} canManage={canManage}
+      loadFailed={Boolean(loadError)} onCreate={() => openProfile()} onEdit={openProfile} onDelete={deleteProfile}
+      veterinaryPresets={canPrepareVeterinaryProfiles && !loadError
+        ? <VeterinaryProfilesPanel profiles={profiles} veterinaryProfiles={veterinaryProfiles}
+          creatingPreset={creatingPreset} onAdd={addVeterinarianPreset} onEdit={openProfile} onDelete={deleteProfile} />
+        : null} />;
+
   if (!businessId || !canRead) return <section className="erp-page employees-page"><ModuleHeader description={MODULE.description} icon={MODULE.icon} title={MODULE.title} /><div className="erp-empty-state" role="alert">No tienes permisos para consultar empleados.</div></section>;
   return <section className="erp-page employees-page">
     <ModuleHeader
-      actions={canManage && tab === "employees" ? <Button type="button" icon={UserPlus} onClick={() => {setEmail(""); setEmailError(""); setNewSelection("role:TECNICO"); setAddOpen(true);}}>Invitar usuario</Button> : null}
+      actions={canManage && tab === "employees" ? <Button type="button" icon={UserPlus} disabled={loading} onClick={() => {setEmail(""); setEmailError(""); setNewSelection("role:TECNICO"); setAddOpen(true);}}>Invitar usuario</Button> : null}
       description={MODULE.description}
       icon={MODULE.icon}
       title={MODULE.title}
@@ -306,10 +430,11 @@ export default function EmployeesPage({businessId, role, currentUserUid = "", en
     {!canManage && <div className="employees-notice">Puedes consultar esta sección; la administración corresponde a propietarios y administradores.</div>}
     {feedback.text && <div className={`employees-message${feedback.error ? " employees-message--error" : ""}`} role={feedback.error ? "alert" : "status"}>{feedback.text}</div>}
     {loadError && <div className="employees-message employees-message--error"><span>{loadError}</span><Button type="button" variant="secondary" icon={RefreshCw} onClick={loadData}>Reintentar</Button></div>}
-    {tab === "profiles" ? (loading ? <section className="erp-panel"><SkeletonRegion label="Cargando perfiles..."><SkeletonTable columns={2} rows={5} twoLine /></SkeletonRegion></section> : <ProfilesPanel profiles={profiles} availableModules={availableModules} canManage={canManage} loadFailed={Boolean(loadError)} onCreate={() => openProfile()} onEdit={openProfile} onDelete={deleteProfile} />) : loading && members.length === 0 ? <section className="erp-panel"><SkeletonRegion label="Cargando empleados y perfiles..."><SkeletonTable columns={canManage ? 5 : 4} /></SkeletonRegion></section> : loadError && members.length === 0 ? null : <section className="erp-panel"><header className="employees-panel-header"><div><h2 className="erp-panel-title">Usuarios con acceso</h2><p className="erp-secondary-text">Perfiles asignados en esta empresa.</p></div>{!loadError && <span className="employees-count">{members.length} {members.length === 1 ? "persona" : "personas"}</span>}</header><div className="erp-table-region"><table className="erp-table employees-table"><thead><tr><th>Nombre</th><th>Perfil</th><th>Estado</th><th>Incorporación</th>{canManage && <th>Acciones</th>}</tr></thead><tbody>{members.map((member) => <tr key={member.uid}><td><strong className="employees-person__name">{memberName(member)}</strong>{memberEmailLine(member) && <span className="employees-person__email">{memberEmailLine(member)}</span>}</td><td><StatusBadge variant={member.rol === "OWNER" ? "warning" : "neutral"}>{profileLabel(member)}</StatusBadge></td><td><StatusBadge variant={member.estado === "activo" ? "success" : "neutral"}>{BUSINESS_MEMBER_STATUS_LABELS[member.estado]}</StatusBadge></td><td>{member.fechaIncorporacion ? new Date(member.fechaIncorporacion).toLocaleDateString("es-CL") : "—"}</td>{canManage && <td><MemberActions member={member} profiles={profiles} actorRole={role} currentUserUid={currentUserUid} busy={processingUid === member.uid} onProfile={changeProfile} onStatus={changeStatus} /></td>}</tr>)}</tbody></table></div></section>}
+    {canPrepareVeterinaryProfiles && veterinaryProfilesError && !loadError && <div className="employees-message employees-message--error"><span>No pudimos preparar los perfiles de Veterinaria.</span><Button type="button" variant="secondary" icon={RefreshCw} onClick={loadData} disabled={loading}>Reintentar</Button></div>}
+    {tab === "profiles" ? profilePanel : loading && members.length === 0 ? <section className="erp-panel"><SkeletonRegion label="Cargando empleados y perfiles..."><SkeletonTable columns={canManage ? 5 : 4} /></SkeletonRegion></section> : loadError && members.length === 0 ? null : <section className="erp-panel"><header className="employees-panel-header"><div><h2 className="erp-panel-title">Usuarios con acceso</h2><p className="erp-secondary-text">Perfiles asignados en esta empresa.</p></div>{!loadError && <span className="employees-count">{members.length} {members.length === 1 ? "persona" : "personas"}</span>}</header><div className="erp-table-region"><table className="erp-table employees-table"><thead><tr><th>Nombre</th><th>Perfil</th><th>Estado</th><th>Incorporación</th>{canManage && <th>Acciones</th>}</tr></thead><tbody>{members.map((member) => <tr key={member.uid}><td><strong className="employees-person__name">{memberName(member)}</strong>{memberEmailLine(member) && <span className="employees-person__email">{memberEmailLine(member)}</span>}</td><td><StatusBadge variant={member.rol === "OWNER" ? "warning" : "neutral"}>{profileLabel(member)}</StatusBadge></td><td><StatusBadge variant={member.estado === "activo" ? "success" : "neutral"}>{BUSINESS_MEMBER_STATUS_LABELS[member.estado]}</StatusBadge></td><td>{member.fechaIncorporacion ? new Date(member.fechaIncorporacion).toLocaleDateString("es-CL") : "—"}</td>{canManage && <td><MemberActions member={member} profiles={assignableCustomProfiles} veterinaryProfiles={veterinaryProfiles} actorRole={role} currentUserUid={currentUserUid} loading={loading} busy={processingUid === member.uid} onProfile={changeProfile} onStatus={changeStatus} /></td>}</tr>)}</tbody></table></div></section>}
     {canManage && tab === "employees" && <TeamInvitationsPanel status={invitationsStatus} groups={groupBusinessInvitations(invitations.map((item) => adaptBusinessInvitation(item, profiles)))} busyId={invitationBusyId} onRevoke={revokeInvitation} onReinvite={reinvite} onRetry={loadInvitations} />}
     <ResponsiveDialog open={Boolean(pendingAction)} onClose={closePendingAction} size="small" eyebrow={pendingIsDeactivate ? "Empleados" : "Perfiles y permisos"} title={pendingIsDeactivate ? "Desactivar acceso" : "Eliminar perfil"} description={pendingIsDeactivate ? `¿Desactivar el acceso de ${pendingAction ? memberName(pendingAction.member) : ""}?` : `¿Eliminar el perfil ${pendingAction?.profile?.nombre ?? ""}?`} footer={<><Button type="button" variant="secondary" disabled={confirmingAction} onClick={closePendingAction}>Cancelar</Button><Button type="button" variant="danger" loading={confirmingAction} onClick={confirmPendingAction}>{confirmingAction ? "Procesando..." : pendingIsDeactivate ? "Desactivar acceso" : "Eliminar perfil"}</Button></>} />
-    <ResponsiveDialog open={addOpen}onClose={() => {if (!adding) setAddOpen(false);}} title="Invitar usuario" eyebrow="Empleados" description="La persona recibe la invitación y decide si la acepta." size="small" initialFocusRef={emailRef} footer={<><Button type="button" variant="secondary" disabled={adding} onClick={() => setAddOpen(false)}>Cancelar</Button><Button type="submit" form="employee-add-form" loading={adding}>{adding ? "Enviando..." : "Enviar invitación"}</Button></>}><form id="employee-add-form" className="employees-add-form" onSubmit={inviteMember}><label className="erp-field"><span className="erp-field__label">Correo de acceso</span><input ref={emailRef} className="erp-control" type="email" value={email} onChange={(event) => {setEmail(event.target.value); setEmailError("");}} placeholder="persona@empresa.cl" /></label><label className="erp-field"><span className="erp-field__label">Perfil</span><select className="erp-control" value={newSelection} onChange={(event) => setNewSelection(event.target.value)}><ProfileOptions profiles={profiles} actorRole={role} /></select></label>{emailError && <p className="employees-form-error" role="alert">{emailError}</p>}</form></ResponsiveDialog>
+    <ResponsiveDialog open={addOpen} onClose={() => {if (!adding) setAddOpen(false);}} title="Invitar usuario" eyebrow="Empleados" description="La persona recibe la invitación y decide si la acepta." size="small" initialFocusRef={emailRef} footer={<><Button type="button" variant="secondary" disabled={adding} onClick={() => setAddOpen(false)}>Cancelar</Button><Button type="submit" form="employee-add-form" disabled={loading} loading={adding}>{adding ? "Enviando..." : "Enviar invitación"}</Button></>}><form id="employee-add-form" className="employees-add-form" onSubmit={inviteMember}><label className="erp-field"><span className="erp-field__label">Correo de acceso</span><input ref={emailRef} className="erp-control" type="email" value={email} onChange={(event) => {setEmail(event.target.value); setEmailError("");}} placeholder="persona@empresa.cl" /></label><label className="erp-field"><span className="erp-field__label">Perfil</span><select className="erp-control" value={newSelection} onChange={(event) => setNewSelection(event.target.value)}><ProfileOptions profiles={assignableCustomProfiles} veterinaryProfiles={veterinaryProfiles} actorRole={role} /></select></label>{emailError && <p className="employees-form-error" role="alert">{emailError}</p>}</form></ResponsiveDialog>
     <ResponsiveDialog open={profileOpen} onClose={() => {if (!savingProfile) setProfileOpen(false);}} title={editingProfile ? "Editar perfil" : "Crear perfil"} eyebrow="Perfiles y permisos" description="Elige los módulos a los que tendrá acceso." size="medium" initialFocusRef={profileNameRef} footer={<><Button type="button" variant="secondary" disabled={savingProfile} onClick={() => setProfileOpen(false)}>Cancelar</Button><Button type="submit" form="employee-profile-form" loading={savingProfile}>{savingProfile ? "Guardando..." : "Guardar perfil"}</Button></>}>
       <form id="employee-profile-form" className="employees-add-form" onSubmit={saveProfile}>
         <label className="erp-field"><span className="erp-field__label">Nombre</span><input ref={profileNameRef} className="erp-control" maxLength="80" placeholder="Ej. Coordinación comercial" value={profileForm.nombre} onChange={(event) => setProfileForm((current) => ({...current, nombre: event.target.value}))} /></label>

@@ -52,7 +52,7 @@ function effectiveLastRoute(routes) {
 
 // --- 1) La ruta comodín existe, es la última y muestra la página 404 ----------
 const allRoutes = findElements(appSource, "Routes");
-assert.equal(allRoutes.length, 8, "App.jsx monta 8 bloques <Routes>");
+assert.equal(allRoutes.length, 9, "App.jsx monta 9 bloques <Routes>");
 const byMarker = (marker) => allRoutes.filter((routes) => sourceOf(appSource, routes).includes(marker));
 const [businessRoutes] = byMarker('"/ventas/:ventaId"');
 const [platformRoutes] = byMarker('"/admin/dashboard"');
@@ -60,7 +60,9 @@ const [anonymousRoutes] = byMarker("<LoginPage />");
 assert.ok(businessRoutes && platformRoutes && anonymousRoutes, "no se encontraron los bloques de rutas esperados");
 
 for (const routes of allRoutes) {
-  if (sourceOf(appSource, routes).includes('"/privacidad"')) continue; // solo se monta con una ruta exacta
+  const routesSource = sourceOf(appSource, routes);
+  // Solo se montan con una ruta exacta (regex previa en App.jsx): la ficha legal y la agenda pública de Veterinaria.
+  if (routesSource.includes('"/privacidad"') || routesSource.includes('"/agenda-veterinaria')) continue;
   const last = effectiveLastRoute(routes);
   assert.equal(attribute(last, "path"), "*", `el último Route de ${sourceOf(appSource, routes).slice(0, 80)} debe ser el comodín`);
 }

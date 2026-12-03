@@ -9,6 +9,9 @@ const {
   prepareVeterinaryControlAppointment,
   assertVeterinaryControlAppointmentAvailable,
   writeVeterinaryControlAppointment,
+  veterinaryAppointmentSlotRef,
+  prepareVeterinaryAppointmentReassignment,
+  applyVeterinaryAppointmentReassignment,
 } = require("./veterinaryAppointmentPersistence");
 const {
   assertAssignableVeterinaryProfessional,
@@ -42,12 +45,6 @@ function requireText(value, limit, label, HttpsError, required = true) {
 
 function digest(value) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
-}
-
-function appointmentSlotRef(businessRef, appointment) {
-  if (!appointment || !/^\d{4}-\d{2}-\d{2}$/.test(appointment.fecha) ||
-      !/^\d{2}:\d{2}$/.test(appointment.hora)) return null;
-  return businessRef.collection("cuposVeterinarios").doc(appointment.fecha + "_" + appointment.hora.replace(":", ""));
 }
 
 function auditStamp(FieldValue, uid) {
@@ -99,7 +96,10 @@ async function guardarAtencionVeterinariaHandler(request, {db, HttpsError, Field
   return result;
 }
 
-async function createOrder({atencionId, citaId, atencion}, {db, uid, businessId, businessRef, HttpsError, FieldValue}) {
+async function createOrder({atencionId, citaId, atencion}, {
+  db, uid, businessId, businessRef, HttpsError, FieldValue, requiresWalkInTriage = false,
+  readTransaction = (tx, ...refs) => tx.getAll(...refs),
+}) {
   const {VETERINARY_TRIAGE_PRIORITIES} = await importVeterinaryModel("receptionTriageModel");
   const origen = atencion?.origen;
   if (!ORDER_ORIGINS.has(origen)) throw new HttpsError("invalid-argument", "Selecciona el tipo de ingreso.");
@@ -136,8 +136,8 @@ async function createOrder({atencionId, citaId, atencion}, {db, uid, businessId,
   const creationHash = digest({origen, citaId: citaId ?? null, pacienteId, intake});
 
   return db.runTransaction(async (tx) => {
-    const [orderSnapshot, patientSnapshot, appointmentSnapshot, legacySnapshot] = await tx.getAll(
-        attentionRef, patientRef, ...(appointmentRef ? [appointmentRef, legacyRef] : []),
+    const [orderSnapshot, patientSnapshot, appointmentSnapshot, legacySnapshot] = await readTransaction(
+        tx, attentionRef, patientRef, ...(appointmentRef ? [appointmentRef, legacyRef] : []),
     );
     const existing = orderSnapshot.data();
     if (existing) {
@@ -168,20 +168,30 @@ async function createOrder({atencionId, citaId, atencion}, {db, uid, businessId,
     const stamp = audit.actualizadoEn;
     const recepcion = appointment?.recepcion ?? {horaLlegada: intake.horaLlegada, recibidaEn: stamp, recibidaPorUid: uid};
     const triage = appointment?.triage ?? {prioridad: intake.prioridad};
-    const professional = appointment?.profesionalUid ? {
-      profesionalUid: appointment.profesionalUid, profesionalNombre: appointment.profesionalNombre ?? "",
-    } : {};
-    tx.create(attentionRef, {
-      ...audit, negocioId: businessId, atencionId, pacienteId, origen, estado: "en_espera",
-      ...(appointmentRef ? {citaId} : {}),
-      ...professional,
+    const document = buildVeterinaryOrderDocument({
+      atencionId, pacienteId, origen, citaId: appointmentRef ? citaId : undefined,
+      profesionalUid: appointment?.profesionalUid, profesionalNombre: appointment?.profesionalNombre,
       motivoConsulta: appointment ? appointment.motivo ?? "" : intake.motivoConsulta,
-      recepcion, triage, recibidoEn: recepcion.recibidaEn ?? stamp,
-      creadoEn: stamp, creadoPorUid: uid, huellaCreacion: creationHash,
+      recepcion, triage, creationHash,
+    }, {audit, businessId, uid});
+    tx.create(attentionRef, {
+      ...document, ...(origen === "directa" && requiresWalkInTriage ? {triagePendiente: true} : {}),
     });
     if (appointmentRef) tx.update(appointmentRef, {atencionId, ...audit});
     return {atencionId};
   });
+}
+
+function buildVeterinaryOrderDocument(input, {audit, businessId, uid}) {
+  const {atencionId, pacienteId, origen, citaId, profesionalUid, profesionalNombre, motivoConsulta, recepcion, triage,
+    creationHash} = input;
+  return {
+    ...audit, negocioId: businessId, atencionId, pacienteId, origen, estado: "en_espera",
+    ...(citaId ? {citaId} : {}),
+    ...(profesionalUid ? {profesionalUid, profesionalNombre: profesionalNombre ?? ""} : {}),
+    motivoConsulta, recepcion, triage, recibidoEn: recepcion.recibidaEn ?? audit.actualizadoEn,
+    creadoEn: audit.actualizadoEn, creadoPorUid: uid, huellaCreacion: creationHash,
+  };
 }
 
 function assignmentPayload(value, HttpsError, {normalizeVeterinaryBoxName, VETERINARY_BOX_NAME_LIMIT}) {
@@ -222,7 +232,7 @@ function requireAssignedProfessional(order, uid, HttpsError) {
   }
 }
 
-function assignOrder(tx, orderRef, order, assignment, assignmentData, context) {
+function assignOrder(tx, orderRef, order, assignment, assignmentData, context, triageFields = {}) {
   const {nextBox, currentLock, nextLock, displayName} = assignmentData;
   const {uid, HttpsError, audit} = context;
   if (order.estado !== "en_espera") throw new HttpsError("failed-precondition", "Solo puedes asignar una orden en espera.");
@@ -235,8 +245,28 @@ function assignOrder(tx, orderRef, order, assignment, assignmentData, context) {
       order.profesionalNombre === displayName) return;
   tx.set(nextBox, {atencionId: orderRef.id});
   tx.update(orderRef, {
-    ...assignment, profesionalNombre: displayName, ...audit, asignadoEn: audit.actualizadoEn, asignadoPorUid: uid,
+    ...assignment, ...triageFields, profesionalNombre: displayName, ...audit,
+    asignadoEn: audit.actualizadoEn, asignadoPorUid: uid,
   });
+}
+
+function assertWalkInTriageComplete(order, operation, HttpsError) {
+  if (order.triagePendiente === true && ["asignarOrden", "iniciar"].includes(operation)) {
+    throw new HttpsError("failed-precondition", "Completa el triage del ingreso sin cita antes de asignar o iniciar la orden.");
+  }
+}
+
+function isWalkInTriageReplay(order, triageHash, HttpsError) {
+  if (order.origen !== "directa" || order.citaId) {
+    throw new HttpsError("failed-precondition", "Selecciona un ingreso sin cita pendiente de triage.");
+  }
+  if (order.huellaTriageSinCita === triageHash) return true;
+  if (order.huellaTriageSinCita) throw new HttpsError("already-exists", "Ya se guardó el triage de este ingreso.");
+  if (order.triagePendiente !== true || order.estado !== "en_espera" || !order.recepcion?.horaLlegada ||
+      order.box || order.profesionalUid) {
+    throw new HttpsError("failed-precondition", "Este ingreso ya no está pendiente de triage.");
+  }
+  return false;
 }
 
 function issuePrescription(tx, orderRef, order, prescription, {uid, HttpsError, audit}) {
@@ -312,7 +342,7 @@ async function prepareClinicalFollowup(atencion, {atencionId, pacienteId, profes
   const {control, derivacion} = clinicalFollowupFields(atencion, closureOutcome(atencion), context.HttpsError);
   if (!control && !derivacion) return null;
   const booking = control ? await prepareVeterinaryControlAppointment(control, {
-    ...context, pacienteId, citaId: "control-" + digest(atencionId),
+    ...context, pacienteId, profesionalUid, citaId: "control-" + digest(atencionId),
   }) : null;
   const professional = await prepareFollowupProfessional(
       control ? profesionalUid : derivacion?.profesionalUid, context, legacy && Boolean(control),
@@ -354,9 +384,9 @@ function readClinicalFollowup(followup, closure, snapshots, identity, context) {
         followup.sourceProfessionalUid !== identity.profesionalUid) {
       throw new HttpsError("aborted", "La atención cambió. Vuelve a abrirla para agendar el control.");
     }
-    assertVeterinaryControlAppointmentAvailable(booking, snapshots, context);
-    const {fecha, hora} = booking.appointment;
     const professional = readFollowupProfessional(followup.professional, snapshots, context);
+    assertVeterinaryControlAppointmentAvailable(booking, snapshots, context, professional);
+    const {fecha, hora} = booking.appointment;
     return {booking, professional, patch: {control: {citaId: booking.appointmentRef.id, fecha, hora}}};
   }
   if (resultadoClinico === "derivacion") {
@@ -373,12 +403,15 @@ function uniqueReferences(refs) {
 }
 
 async function mutateOrder({atencionId, operacion, atencion}, context) {
-  const {db, uid, businessId, businessRef, HttpsError, FieldValue} = context;
+  const {db, uid, businessId, businessRef, HttpsError, FieldValue, assertAssignmentScope,
+    buildWalkInTriage, readTransaction = (tx, ...refs) => tx.getAll(...refs)} = context;
   const orderRef = businessRef.collection("atencionesVeterinarias").doc(atencionId);
   // Estas lecturas determinan las referencias de la transacción, que revalida el estado y sus vínculos.
   const initial = (await orderRef.get()).data();
   requireExistingOrder(initial, businessId, HttpsError);
+  assertAssignmentScope?.(initial);
   if (context.assignedOnly) requireAssignedProfessional(initial, uid, HttpsError);
+  if (!buildWalkInTriage) assertWalkInTriageComplete(initial, operacion, HttpsError);
   const appointmentRef = initial.citaId
     ? businessRef.collection("citasVeterinarias").doc(requireId(initial.citaId, HttpsError))
     : null;
@@ -386,7 +419,12 @@ async function mutateOrder({atencionId, operacion, atencion}, context) {
   const {veterinaryBoxKey} = boxModel;
   const assignment = operacion === "asignarOrden" ? assignmentPayload(atencion, HttpsError, boxModel) : null;
   const prescription = operacion === "emitirReceta" ? prescriptionPayload(atencion, HttpsError) : null;
-  const memberRef = assignment ? db.doc("membresias/" + businessId + "__" + assignment.profesionalUid) : null;
+  const triage = buildWalkInTriage?.(initial);
+  const nextBoxKey = assignment ? veterinaryBoxKey(assignment.box) : "";
+  const triageHash = triage ? digest({triage, box: nextBoxKey, tipoAtencion: assignment.tipoAtencion,
+    profesionalUid: assignment.profesionalUid}) : null;
+  const replay = triageHash && isWalkInTriageReplay(initial, triageHash, HttpsError);
+  const memberRef = assignment && !replay ? db.doc("membresias/" + businessId + "__" + assignment.profesionalUid) : null;
   const [actorMembershipRef, actorProfileRef] = getVeterinaryProfessionalGrantRefs(context);
   let displayName = "";
   let profileRef = null;
@@ -398,33 +436,50 @@ async function mutateOrder({atencionId, operacion, atencion}, context) {
     displayName = await getVeterinaryProfessionalDisplayName(db, assignment.profesionalUid);
   }
   const currentBoxKey = veterinaryBoxKey(initial.box);
-  const nextBoxKey = assignment ? veterinaryBoxKey(assignment.box) : "";
-  const nextBoxId = assignment ? veterinaryBoxId(nextBoxKey) : null;
+  const nextBoxId = assignment && !replay ? veterinaryBoxId(nextBoxKey) : null;
   const reservations = businessRef.collection("reservasBoxesVeterinarios");
   const currentBox = currentBoxKey ? reservations.doc(veterinaryBoxId(currentBoxKey)) : null;
   const nextBox = nextBoxId ? reservations.doc(nextBoxId) : null;
   const configuredBox = nextBoxId ? businessRef.collection("boxesVeterinarios").doc(nextBoxId) : null;
-  const slot = appointmentRef && operacion === "cancelarOrden"
-    ? appointmentSlotRef(businessRef, (await appointmentRef.get()).data())
-    : null;
+  const triagePatientRef = triage && !replay ? businessRef.collection("pacientesVeterinarios")
+      .doc(requireId(initial.pacienteId, HttpsError, "El ingreso no tiene un paciente válido.")) : null;
+  const legacyBoxOrders = triagePatientRef
+    ? (await businessRef.collection("atencionesVeterinarias").where("negocioId", "==", businessId)
+        .where("estado", "in", ["en_espera", "en_atencion"]).select("box").get())
+        .docs.filter((doc) => doc.id !== atencionId && veterinaryBoxKey(doc.get("box")) === nextBoxKey)
+        .map((doc) => doc.ref)
+    : [];
+  const previousAppointment = appointmentRef && (assignment || operacion === "cancelarOrden")
+    ? (await appointmentRef.get()).data() : null;
+  const slot = operacion === "cancelarOrden" ? veterinaryAppointmentSlotRef(businessRef, previousAppointment) : null;
+  const appointmentReassignment = assignment && previousAppointment?.negocioId === businessId &&
+      previousAppointment.profesionalUid !== assignment.profesionalUid
+    ? await prepareVeterinaryAppointmentReassignment(businessRef, previousAppointment, assignment.profesionalUid) : null;
   const followup = operacion === "cerrar" && initial.estado === "en_atencion"
     ? await prepareClinicalFollowup(atencion, {...initial, atencionId}, context)
     : null;
   const readRefs = uniqueReferences([
     orderRef, appointmentRef, currentBox, nextBox, configuredBox, memberRef, profileRef, slot, actorMembershipRef,
-    actorProfileRef,
+    actorProfileRef, triagePatientRef, ...legacyBoxOrders,
+    ...(appointmentReassignment?.refs ?? []),
     ...(followup?.refs ?? []),
   ]);
 
   return db.runTransaction(async (tx) => {
-    const snapshots = new Map((await tx.getAll(...readRefs)).map((snapshot) => [snapshot.ref.path, snapshot]));
+    const snapshots = new Map((await readTransaction(tx, ...readRefs)).map((snapshot) => [snapshot.ref.path, snapshot]));
     const order = snapshots.get(orderRef.path).data();
     requireExistingOrder(order, businessId, HttpsError);
+    assertAssignmentScope?.(order);
     if (context.assignedOnly) {
       assertCurrentVeterinaryGrant(
           context, snapshots.get(actorMembershipRef.path).data(), snapshots.get(actorProfileRef.path).data(),
       );
       requireAssignedProfessional(order, uid, HttpsError);
+    }
+    if (triageHash && isWalkInTriageReplay(order, triageHash, HttpsError)) return {atencionId};
+    if (!triage) assertWalkInTriageComplete(order, operacion, HttpsError);
+    if (replay || (triagePatientRef && order.pacienteId !== initial.pacienteId)) {
+      throw new HttpsError("aborted", "El ingreso cambió. Vuelve a abrirlo.");
     }
     if (order.citaId !== initial.citaId || order.box !== initial.box) {
       throw new HttpsError("aborted", "La orden cambió. Vuelve a abrirla.");
@@ -439,6 +494,19 @@ async function mutateOrder({atencionId, operacion, atencion}, context) {
     const actor = {uid, businessId, HttpsError, audit};
     const currentLock = currentBox ? snapshots.get(currentBox.path) : null;
     if (assignment) {
+      if (triagePatientRef) {
+        const patient = snapshots.get(triagePatientRef.path).data();
+        if (patient?.negocioId !== businessId || !["activo", undefined].includes(patient.estado)) {
+          throw new HttpsError("failed-precondition", "El paciente debe estar activo en esta clínica.");
+        }
+        if (legacyBoxOrders.some((ref) => {
+          const previous = snapshots.get(ref.path).data();
+          return previous?.negocioId === businessId && ["en_espera", "en_atencion"].includes(previous.estado) &&
+            veterinaryBoxKey(previous.box) === nextBoxKey;
+        })) {
+          throw new HttpsError("already-exists", "El box ya está asignado a otra orden en espera o en atención.");
+        }
+      }
       const membership = snapshots.get(memberRef.path).data();
       const profile = profileRef && membership?.profileId === profileRef.id ? snapshots.get(profileRef.path).data() : null;
       assertAssignableVeterinaryProfessional(membership, profile, {businessId, uid: assignment.profesionalUid, HttpsError});
@@ -447,27 +515,40 @@ async function mutateOrder({atencionId, operacion, atencion}, context) {
       if (!configured && currentBoxKey !== nextBoxKey) {
         throw new HttpsError("failed-precondition", "Selecciona un box registrado en la clínica.");
       }
+      let appointmentPatch;
+      if (appointmentRef) {
+        if (appointment.profesionalUid !== previousAppointment?.profesionalUid) {
+          throw new HttpsError("aborted", "Cambió el profesional de la cita. Vuelve a abrir la orden.");
+        }
+        const {profesionalUid} = assignment;
+        if (appointment.profesionalUid !== profesionalUid || appointment.profesionalNombre !== displayName) {
+          const slotPatch = applyVeterinaryAppointmentReassignment(
+              tx, appointmentReassignment, snapshots, appointment, order.citaId, {HttpsError, FieldValue},
+          );
+          appointmentPatch = {...audit, profesionalUid, profesionalNombre: displayName, ...slotPatch};
+        }
+      }
       assignOrder(tx, orderRef, order, {...assignment, box: configured ? box.nombre : order.box}, {
         nextBox, currentLock, nextLock: snapshots.get(nextBox.path), displayName,
-      }, actor);
-      if (appointmentRef &&
-          (appointment.profesionalUid !== assignment.profesionalUid || appointment.profesionalNombre !== displayName)) {
-        tx.update(appointmentRef, {...audit, profesionalUid: assignment.profesionalUid, profesionalNombre: displayName});
-      }
+      }, actor, triage ? {triage, triagePendiente: false, huellaTriageSinCita: triageHash} : undefined);
+      if (appointmentPatch) tx.update(appointmentRef, appointmentPatch);
       return {atencionId};
     }
     if (operacion === "cancelarOrden") {
       if (order.estado === "cancelada") return {atencionId};
       if (order.estado !== "en_espera") throw new HttpsError("failed-precondition", "Solo puedes cancelar una orden en espera.");
       if (appointmentRef) {
-        if (appointment.estado !== "en_espera" || appointmentSlotRef(businessRef, appointment)?.path !== slot?.path) {
+        if (appointment.estado !== "en_espera" || veterinaryAppointmentSlotRef(businessRef, appointment)?.path !== slot?.path) {
           throw new HttpsError("aborted", "La cita cambió. Vuelve a abrir la orden.");
         }
         tx.update(appointmentRef, {...audit, estado: "cancelada"});
         if (slot && snapshots.get(slot.path).get("citaId") === order.citaId) tx.delete(slot);
       }
       if (currentLock?.get("atencionId") === atencionId) tx.delete(currentBox);
-      tx.update(orderRef, {...audit, estado: "cancelada", canceladaEn: audit.actualizadoEn, canceladaPorUid: uid});
+      tx.update(orderRef, {
+        ...audit, estado: "cancelada", canceladaEn: audit.actualizadoEn, canceladaPorUid: uid,
+        ...(order.triagePendiente === true ? {triagePendiente: false} : {}),
+      });
       return {atencionId};
     }
     if (appointment?.profesionalUid && appointment.profesionalUid !== order.profesionalUid) {
@@ -667,4 +748,15 @@ async function loadReferences(tx, business, businessId, items, HttpsError) {
   });
 }
 
-module.exports = {guardarAtencionVeterinariaHandler};
+function assignVeterinaryOrder(atencionId, atencion, context) {
+  return mutateOrder({atencionId, atencion, operacion: "asignarOrden"}, context);
+}
+
+function finalizeVeterinaryWalkInOrder(atencionId, atencion, context, buildWalkInTriage) {
+  return assignVeterinaryOrder(atencionId, atencion, {...context, buildWalkInTriage});
+}
+
+module.exports = {
+  assignmentPayload, assignVeterinaryOrder, buildVeterinaryOrderDocument, createOrder, finalizeVeterinaryWalkInOrder,
+  guardarAtencionVeterinariaHandler,
+};

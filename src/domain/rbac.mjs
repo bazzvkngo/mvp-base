@@ -33,6 +33,14 @@ export const BUSINESS_ROLE_LABELS = Object.freeze({
   SECRETARIA: "Secretaria",
 });
 
+export const VETERINARY_PROFILE_MODULES = Object.freeze({
+  asignado: "veterinaria_asignada",
+  secretaria: "veterinaria_recepcion",
+  tecnico: "veterinaria_triage",
+});
+
+const veterinaryProfileModules = Object.values(VETERINARY_PROFILE_MODULES);
+
 export const BUSINESS_MODULES = Object.freeze([
   "reportes",
   "trabajos",
@@ -46,7 +54,7 @@ export const BUSINESS_MODULES = Object.freeze([
   "compras",
   "empresa",
   "empleados",
-  "veterinaria_asignada",
+  ...veterinaryProfileModules,
 ]);
 
 export const BUSINESS_MODULE_LABELS = Object.freeze({
@@ -63,6 +71,8 @@ export const BUSINESS_MODULE_LABELS = Object.freeze({
   empresa: "Empresa",
   empleados: "Empleados",
   veterinaria_asignada: "Veterinaria · atenciones asignadas",
+  veterinaria_recepcion: "Veterinaria · recepción y agenda",
+  veterinaria_triage: "Veterinaria · triage",
 });
 
 export const BUSINESS_PERMISSIONS = Object.freeze({
@@ -129,8 +139,8 @@ const permissionsByRole = Object.freeze({
     P.REPORTS_READ, P.FINANCE_READ,
     P.REFERENCES_READ, P.PRICING_READ, P.COMPANY_READ, P.MEMBERS_READ,
     P.ACCOUNT_READ],
-  // SECRETARIA: sin permisos de módulos por ahora; solo su cuenta (aterriza en /cuenta). Las reglas
-  // Firestore ya le dan lectura de clientes y Taller, pero la interfaz aún no se abre.
+  // SECRETARIA: sin permisos de módulos por ahora; solo su cuenta (aterriza en /cuenta). El servidor
+  // ya le permite leer clientes y el Taller, pero la interfaz aún no se abre.
   SECRETARIA: [P.ACCOUNT_READ],
 });
 
@@ -168,6 +178,8 @@ const modulePaths = Object.freeze({
   empresa: "/empresa",
   empleados: "/empleados",
   veterinaria_asignada: "/clinica-veterinaria",
+  veterinaria_recepcion: "/clinica-veterinaria",
+  veterinaria_triage: "/clinica-veterinaria",
 });
 
 const routePermissions = Object.freeze([
@@ -221,9 +233,19 @@ function normalizeBusinessAccess(access) {
   const modules = profileId
     ? [...new Set((access?.modules || access?.modulos || [])
       .map((moduleId) => String(moduleId || "").trim())
-      .filter((moduleId) => BUSINESS_MODULES.includes(moduleId) && (moduleId !== "veterinaria_asignada" || role === "MEMBER")))]
+      .filter((moduleId) => BUSINESS_MODULES.includes(moduleId) &&
+        (role === "MEMBER" || !veterinaryProfileModules.includes(moduleId))))]
     : null;
   return {role, modules};
+}
+
+function veterinaryProfileScope({role, modules}) {
+  if (role !== "MEMBER" || !modules) return null;
+  return Object.entries(VETERINARY_PROFILE_MODULES).find(([, moduleId]) => modules.includes(moduleId))?.[0] ?? null;
+}
+
+export function getVeterinaryProfileScope(access) {
+  return veterinaryProfileScope(normalizeBusinessAccess(access));
 }
 
 export function hasBusinessPermission(access, permission) {
@@ -275,6 +297,19 @@ export function canAccessBusinessPath(access, pathname, options = {}) {
   if (normalized.modules) {
     if (/^\/cuenta(?:\/|$)/.test(pathname)) return true;
     const moduleMatch = routeModules.find(([pattern]) => pattern.test(pathname));
+    if (moduleMatch?.[1] === VETERINARY_PROFILE_MODULES.asignado) {
+      const scope = veterinaryProfileScope(normalized);
+      if (scope === "asignado") return true;
+      if (scope === "secretaria") {
+        return [
+          /^\/clinica-veterinaria\/?$/,
+          /^\/clinica-veterinaria\/(agenda(?:\/nueva)?|ventas(?:\/nueva)?)\/?$/,
+          /^\/clinica-veterinaria\/recepcion(?:\/(boxes|clientes|pacientes(?:\/nuevo)?))?\/?$/,
+          /^\/clinica-veterinaria\/(citas\/[^/]+|ordenes(?:\/[^/]+)?)\/?$/,
+        ].some((pathPattern) => pathPattern.test(pathname));
+      }
+      return scope === "tecnico" && /^\/clinica-veterinaria\/?$/.test(pathname);
+    }
     return Boolean(moduleMatch && normalized.modules.includes(moduleMatch[1]));
   }
   const match = routePermissions.find(([pattern]) => pattern.test(pathname));
@@ -322,10 +357,15 @@ export function getDefaultBusinessPath(access, options = {}) {
 }
 
 export function filterNavigationSections(sections, access, options = {}) {
+  const veterinaryScope = getVeterinaryProfileScope(access);
   const filterItem = (item) => {
     if (!canAccessBusinessPath(access, item.to, options)) return null;
     if (item.requiredPermission && !hasBusinessPermission(access, item.requiredPermission)) return null;
-    if (!Array.isArray(item.children)) return item;
+    if (!Array.isArray(item.children)) {
+      return item.veterinaryStaffLabel && veterinaryScope === "tecnico"
+        ? {...item, label: item.veterinaryStaffLabel, title: item.veterinaryStaffLabel}
+        : item;
+    }
     const children = item.children.map(filterItem).filter(Boolean);
     return children.length ? {...item, children} : null;
   };

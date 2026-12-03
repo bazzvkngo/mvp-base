@@ -4226,6 +4226,12 @@ exports.guardarPacienteVeterinario = onCall(
 );
 
 const {guardarCitaVeterinariaHandler} = require("./veterinaryAppointmentPersistence");
+const {
+  consultarAgendaPublicaVeterinariaHandler,
+  solicitarCitaVeterinariaPublicaHandler,
+  gestionarAgendaPublicaVeterinariaHandler,
+} = require("./veterinaryPublicBooking");
+const {configurarHorariosVeterinariosHandler, consultarDisponibilidadVeterinariaHandler} = require("./veterinarySchedule");
 const {extractSenderAddress} = require("./emailEnvelope");
 const {
   processVeterinaryAppointmentNotices,
@@ -4240,6 +4246,42 @@ exports.guardarCitaVeterinaria = onCall(
     FieldValue,
     requireBusinessAccess: requireOperationalBusinessAccess,
   })
+);
+
+exports.configurarHorariosVeterinarios = onCall(
+  {maxInstances: 10, region: DEFAULT_FUNCTION_REGION},
+  (request) => configurarHorariosVeterinariosHandler(request, {
+    db,
+    HttpsError,
+    FieldValue,
+    requireBusinessAccess: requireOperationalBusinessAccess,
+  })
+);
+
+exports.consultarDisponibilidadVeterinaria = onCall(
+  {maxInstances: 10, region: DEFAULT_FUNCTION_REGION},
+  (request) => consultarDisponibilidadVeterinariaHandler(request, {
+    db,
+    HttpsError,
+    requireBusinessAccess: requireOperationalBusinessAccess,
+  })
+);
+
+exports.consultarAgendaPublicaVeterinaria = onCall(
+  {maxInstances: 10, region: DEFAULT_FUNCTION_REGION},
+  (request) => consultarAgendaPublicaVeterinariaHandler(request, {db, HttpsError}),
+);
+
+exports.solicitarCitaVeterinariaPublica = onCall(
+  {maxInstances: 10, region: DEFAULT_FUNCTION_REGION},
+  (request) => solicitarCitaVeterinariaPublicaHandler(request, {db, HttpsError, FieldValue}),
+);
+
+exports.gestionarAgendaPublicaVeterinaria = onCall(
+  {maxInstances: 10, region: DEFAULT_FUNCTION_REGION},
+  (request) => gestionarAgendaPublicaVeterinariaHandler(request, {
+    db, HttpsError, FieldValue, requireBusinessAccess: requireOperationalBusinessAccess,
+  }),
 );
 
 exports.enviarAvisosCitasVeterinarias = onSchedule(
@@ -4271,6 +4313,8 @@ exports.enviarAvisosCitasVeterinarias = onSchedule(
 
 const {guardarAtencionVeterinariaHandler} = require("./veterinaryAttentionPersistence");
 const {guardarBoxVeterinarioHandler} = require("./veterinaryBoxPersistence");
+const {prepararPerfilesVeterinariaHandler} = require("./veterinaryEmployeeProfiles");
+const {operarRecepcionVeterinariaHandler} = require("./veterinaryOffice");
 const {deliverVeterinarySaleFromEvent, VETERINARY_SALE_INTENTS} = require("./veterinaryAttentionSale");
 
 exports.guardarAtencionVeterinaria = onCall(
@@ -4286,6 +4330,16 @@ exports.guardarAtencionVeterinaria = onCall(
 exports.guardarBoxVeterinario = onCall(
   {maxInstances: 10, region: DEFAULT_FUNCTION_REGION},
   (request) => guardarBoxVeterinarioHandler(request, {
+    db,
+    HttpsError,
+    FieldValue,
+    requireBusinessAccess: requireOperationalBusinessAccess,
+  })
+);
+
+exports.operarRecepcionVeterinaria = onCall(
+  {maxInstances: 10, region: DEFAULT_FUNCTION_REGION},
+  (request) => operarRecepcionVeterinariaHandler(request, {
     db,
     HttpsError,
     FieldValue,
@@ -4415,6 +4469,11 @@ const teamInvitationDependencies = {
   ...businessMembershipDependencies,
   Timestamp,
 };
+
+exports.prepararPerfilesVeterinaria = onCall(
+  {maxInstances: 10, memory: "256MiB", region: DEFAULT_FUNCTION_REGION, timeoutSeconds: 30},
+  (request) => prepararPerfilesVeterinariaHandler(request, businessMembershipDependencies)
+);
 
 exports.getBusinessSession = onCall(
   {

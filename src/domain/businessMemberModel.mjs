@@ -3,6 +3,7 @@ import {
   BUSINESS_MODULES,
   BUSINESS_ROLES,
   BUSINESS_ROLE_LABELS,
+  VETERINARY_PROFILE_MODULES,
 } from "./rbac.mjs";
 
 export const BUSINESS_MEMBER_ROLES = BUSINESS_ROLES;
@@ -15,6 +16,24 @@ export const BUSINESS_MEMBER_STATUS_LABELS = Object.freeze({
   activo: "Activo",
   inactivo: "Inactivo",
 });
+
+export const VETERINARY_EMPLOYEE_PRESETS = Object.freeze([
+  Object.freeze({
+    nombre: "Veterinario",
+    descripcion: "Atiende sus casos asignados, emite recetas y consulta las fichas y citas de sus pacientes.",
+    modulos: Object.freeze([VETERINARY_PROFILE_MODULES.asignado]),
+  }),
+  Object.freeze({
+    nombre: "Recepción veterinaria",
+    descripcion: "Registra pacientes y tutores, consulta boxes, organiza la agenda y confirma ventas de atenciones y ventas directas propias.",
+    modulos: Object.freeze([VETERINARY_PROFILE_MODULES.secretaria]),
+  }),
+  Object.freeze({
+    nombre: "Técnico veterinario",
+    descripcion: "Registra la recepción y los datos de triage y consulta la disponibilidad de boxes.",
+    modulos: Object.freeze([VETERINARY_PROFILE_MODULES.tecnico]),
+  }),
+]);
 
 function safeText(value) {
   return String(value || "").trim();
@@ -31,7 +50,16 @@ export function canManageBusinessMembers(role) {
 export function getEmployeeProfileModules(enabledModules = []) {
   return enabledModules.includes("veterinaria")
     ? BUSINESS_MODULES
-    : BUSINESS_MODULES.filter((moduleId) => moduleId !== "veterinaria_asignada");
+    : BUSINESS_MODULES.filter((moduleId) => !Object.values(VETERINARY_PROFILE_MODULES).includes(moduleId));
+}
+
+export function getEmployeePresetStatus(profiles, preset) {
+  const normalizedName = (value) => safeText(value).replace(/\s+/g, " ").toLocaleLowerCase("es");
+  const profile = profiles.find((item) => normalizedName(item.nombre) === normalizedName(preset.nombre));
+  if (!profile) return "disponible";
+  return profile.modulos?.length === preset.modulos.length && preset.modulos.every((moduleId) => profile.modulos.includes(moduleId))
+    ? "creado"
+    : "nombre_ocupado";
 }
 
 export function adaptBusinessMember(raw = {}) {

@@ -7,6 +7,7 @@ const statusLabels = {
   en_atencion: "En atención",
   finalizada: "Finalizada",
   cancelada: "Cancelada",
+  ausente: "Ausente",
   completada: "Completada",
 };
 
@@ -31,6 +32,6 @@ export function getVeterinaryScheduleDay(appointments, now = new Date()) {
 
 export function getVeterinaryAppointmentsForDay(appointments, day) {
   return appointments
-    .filter(({fecha, estado}) => fecha === day && estado !== "cancelada")
+    .filter(({fecha, estado}) => fecha === day && !["cancelada", "ausente"].includes(estado))
     .sort((first, second) => (first.hora || "").localeCompare(second.hora || ""));
 }

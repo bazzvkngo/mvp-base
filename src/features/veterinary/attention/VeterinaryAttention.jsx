@@ -15,6 +15,7 @@ import {
 } from "./VeterinaryClinicalFollowUp";
 import VeterinaryPhotoMap from "./VeterinaryPhotoMap";
 import VeterinaryPrescriptions from "./VeterinaryPrescriptions";
+import {useVeterinaryAvailability} from "../agenda/VeterinaryAppointmentHourField";
 import {triageLabels} from "../agenda/VeterinaryReceptionForm";
 import {subscribeToInventory} from "../../../services/inventoryService";
 import {
@@ -132,6 +133,11 @@ function ClinicalForm({attention, businessId, inventory, history, historyError, 
   const [referralRetry, setReferralRetry] = useState(0);
   const needsReferralDirectory = canEdit && form.resultadoClinico === "derivacion" && form.derivacion?.tipo === "interna";
   const referralUnavailable = needsReferralDirectory && !referralDirectory?.professionals?.length;
+  const schedulingControl = canEdit && form.resultadoClinico === "control";
+  const controlAvailability = useVeterinaryAvailability({
+    businessId, fecha: form.control?.fecha, profesionalUid: attention.profesionalUid, active: schedulingControl,
+  });
+  const controlAvailabilityBlocked = schedulingControl && (controlAvailability.loading || Boolean(controlAvailability.error));
 
   useEffect(() => {
     setReferralDirectory(null);
@@ -185,7 +191,7 @@ function ClinicalForm({attention, businessId, inventory, history, historyError, 
 
   async function close(event) {
     event.preventDefault();
-    if (saving || draftSaving || !canEdit || pendingPhotos || savingPrescription || referralUnavailable) return;
+    if (saving || draftSaving || !canEdit || pendingPhotos || savingPrescription || referralUnavailable || controlAvailabilityBlocked) return;
     const formElement = event.currentTarget;
     setError("");
     const context = {
@@ -203,6 +209,10 @@ function ClinicalForm({attention, businessId, inventory, history, historyError, 
       })
     );
     Object.assign(nextErrors, getFollowUpFieldErrors(form, referralDirectory?.professionals));
+    if (schedulingControl && controlAvailability.configured && form.control?.hora &&
+        !controlAvailability.hours.includes(form.control.hora)) {
+      nextErrors.controlHora = "Selecciona una hora disponible para el control.";
+    }
     setFieldErrors(nextErrors);
     // Un ítem elegido sin pulsar "Añadir ítem" no se registraría: se avisa y no se cierra.
     const hasPendingItem = itemId !== "";
@@ -230,6 +240,7 @@ function ClinicalForm({attention, businessId, inventory, history, historyError, 
     } catch (failure) {
       const code = String(failure?.code || "").replace(/^functions\//, "");
       const rejectedFields = FOLLOW_UP_ERROR_FIELDS.filter((name) => typeof failure?.details?.[name] === "string");
+      if (schedulingControl && ["already-exists", "failed-precondition", "aborted"].includes(code)) controlAvailability.refresh();
       const firstRejected = rejectedFields[0];
       if (firstRejected && formElement.elements.namedItem(firstRejected)) {
         setFieldErrors((current) => ({...current, ...Object.fromEntries(rejectedFields.map((name) => [name, failure.details[name]]))}));
@@ -331,6 +342,7 @@ function ClinicalForm({attention, businessId, inventory, history, historyError, 
           </VeterinaryField>
         </div>
         {canEdit && <VeterinaryClinicalFollowUpFields values={values} fieldErrors={fieldErrors} onChange={setValue}
+          controlAvailability={controlAvailability} professionalUid={attention.profesionalUid}
           professionals={referralDirectory?.professionals ?? null} directoryError={referralDirectory?.error}
           onRetry={() => setReferralRetry((current) => current + 1)} />}
         {closed && <VeterinaryClinicalFollowUpSummary attention={attention} />}
@@ -378,7 +390,7 @@ function ClinicalForm({attention, businessId, inventory, history, historyError, 
           {pendingPhotos && <p>Sube o quita las fotos pendientes antes de cerrar la atención.</p>}
           <Button type="button" variant="secondary" loading={draftSaving} disabled={saving} onClick={saveDraft}>Guardar borrador</Button>
           <Button type="submit" form={formId} loading={saving}
-            disabled={pendingPhotos || draftSaving || savingPrescription || referralUnavailable}>Cerrar atención</Button>
+            disabled={pendingPhotos || draftSaving || savingPrescription || referralUnavailable || controlAvailabilityBlocked}>Cerrar atención</Button>
         </div>
       )}
     </>

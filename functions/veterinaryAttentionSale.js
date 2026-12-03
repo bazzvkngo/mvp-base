@@ -142,4 +142,4 @@ async function deliverVeterinarySaleFromEvent({eventTime, now = Date.now(), ...a
   }
 }
 
-module.exports = {deliverVeterinarySale, deliverVeterinarySaleFromEvent, SALE_RETRY_WINDOW_MS, stageVeterinarySale, VETERINARY_SALE_INTENTS};
+module.exports = {deliverVeterinarySale, deliverVeterinarySaleFromEvent, requestIdForAttention, SALE_RETRY_WINDOW_MS, stageVeterinarySale, VETERINARY_SALE_INTENTS};

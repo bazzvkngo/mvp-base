@@ -3,6 +3,7 @@ export const VETERINARY_APPOINTMENT_STATUSES =
     "agendada",
     "confirmada",
     "cancelada",
+    "ausente",
     "completada",
   ]);
 
@@ -334,7 +335,7 @@ export function hasVeterinaryAppointmentSlotConflict(
 
 
       if (
-        status === "cancelada"
+        status === "cancelada" || status === "ausente"
       ) {
         return false;
       }

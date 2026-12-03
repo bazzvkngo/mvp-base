@@ -10,7 +10,7 @@ import {
   isValidBusinessMemberEmail,
   normalizeBusinessMemberEmail,
 } from "../src/domain/businessMemberModel.mjs";
-import {BUSINESS_MODULES} from "../src/domain/rbac.mjs";
+import {BUSINESS_MODULES, VETERINARY_PROFILE_MODULES} from "../src/domain/rbac.mjs";
 
 assert.equal(canReadBusinessMembers("OWNER"), true);
 assert.equal(canReadBusinessMembers("ADMIN"), true);
@@ -174,7 +174,7 @@ for (const label of ["Inicio", "Comercial", "Operación", "Abastecimiento", "Ges
 assert.match(pageSource, /rest\.length \? \[\{id: "otros"/, "un módulo nuevo sin grupo cae en Otros y no queda oculto");
 assert.match(pageSource, /role="group" aria-labelledby=\{`employees-modules-\$\{group\.id\}`\}/, "cada grupo es un role=group con título accesible");
 assert.match(pageSource, /className="ui-checkbox employees-module-option"><input className="ui-checkbox__input employees-module-option__input" type="checkbox"/, "casilla dentro de la etiqueta clicable, con la clase compartida ui-checkbox");
-const modulesWithoutVeterinary = BUSINESS_MODULES.filter((id) => id !== "veterinaria_asignada");
+const modulesWithoutVeterinary = BUSINESS_MODULES.filter((id) => !Object.values(VETERINARY_PROFILE_MODULES).includes(id));
 assert.deepEqual(getEmployeeProfileModules(), modulesWithoutVeterinary);
 assert.deepEqual(getEmployeeProfileModules(["taller"]), modulesWithoutVeterinary);
 assert.deepEqual(getEmployeeProfileModules(["veterinaria"]), BUSINESS_MODULES);
@@ -197,7 +197,7 @@ assert.match(pageSource, /Crea perfiles propios y asígnalos igual que los del s
 assert.doesNotMatch(pageSource, /Dan acceso a los módulos completos que elijas/, "texto anterior de personalizados retirado");
 // Lo que afirman los textos: el selector de "Invitar usuario" y el de Acciones usan ProfileOptions con los perfiles personalizados;
 // Propietario no es asignable y Administrador solo lo ofrece el propietario.
-assert.equal((pageSource.match(/<ProfileOptions profiles=\{profiles\} actorRole=\{(role|actorRole)\} \/>/g) || []).length, 2, "ProfileOptions en Invitar usuario y en Acciones");
+assert.equal((pageSource.match(/<ProfileOptions profiles=\{(?:profiles|assignableCustomProfiles)\} [^>]*actorRole=\{(?:role|actorRole)\}/g) || []).length, 2, "ProfileOptions en Invitar usuario y en Acciones");
 assert.match(pageSource, /<optgroup label="Perfiles personalizados">\s*\{profiles\.map/, "ProfileOptions lista los perfiles personalizados");
 assert.match(pageSource, /\.filter\(\(item\) => actorRole === "OWNER" \|\| item !== "ADMIN"\)/, "Administrador solo lo asigna el propietario");
 assert.ok(!MANAGEABLE_BUSINESS_MEMBER_ROLES.includes("OWNER"), "Propietario no es un perfil asignable");

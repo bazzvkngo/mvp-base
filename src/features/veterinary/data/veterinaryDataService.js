@@ -287,6 +287,21 @@ export async function guardarCitaVeterinaria(businessId, citaId, operacion, cita
   return result.data.citaId;
 }
 
+export async function configurarHorariosVeterinarios(businessId, operacion, payload = {}) {
+  if (operacion !== "consultar") assertClientWriteAllowed("guardar horarios de Veterinaria");
+  const callable = httpsCallable(getFirebaseFunctions(), "configurarHorariosVeterinarios");
+  const result = await callable({...payload, businessId: requireBusinessId(businessId), operacion});
+  return result.data;
+}
+
+export async function consultarDisponibilidadVeterinaria(businessId, {fecha, profesionalUid, citaId}, reception = false) {
+  const payload = {fecha, profesionalUid, ...(citaId ? {citaId} : {})};
+  if (reception) return operarRecepcionVeterinaria(businessId, "consultarDisponibilidad", payload);
+  const callable = httpsCallable(getFirebaseFunctions(), "consultarDisponibilidadVeterinaria");
+  const result = await callable({...payload, businessId: requireBusinessId(businessId)});
+  return result.data;
+}
+
 export async function guardarAtencionVeterinaria(businessId, citaId, operacion, atencion = {}) {
   assertClientWriteAllowed("guardar atenciones veterinarias");
   const callable = httpsCallable(getFirebaseFunctions(), "guardarAtencionVeterinaria");
@@ -307,10 +322,24 @@ export async function operarOrdenVeterinaria(businessId, atencionId, operacion, 
   return result.data.atencionId;
 }
 
-export async function guardarRecepcionVeterinaria(businessId, citaId, recepcion) {
+export async function guardarRecepcionVeterinaria(businessId, citaId, recepcion, asignacion) {
   assertClientWriteAllowed("guardar recepción veterinaria");
   const callable = httpsCallable(getFirebaseFunctions(), "guardarRecepcionVeterinaria");
-  await callable({businessId: requireBusinessId(businessId), citaId, recepcion});
+  const result = await callable({
+    businessId: requireBusinessId(businessId), citaId, recepcion,
+    ...(asignacion ? {asignacion} : {}),
+  });
+  return result.data;
+}
+
+export async function operarRecepcionVeterinaria(businessId, operacion, payload = {}) {
+  if (!["consultar", "consultarDisponibilidad", "consultarPaciente", "fotoPerfilPaciente",
+    "listarVentas", "consultarVenta", "consultarTriageVeterinario", "buscarClientePorIdentificacion"].includes(operacion)) {
+    assertClientWriteAllowed("guardar datos de recepción veterinaria");
+  }
+  const callable = httpsCallable(getFirebaseFunctions(), "operarRecepcionVeterinaria");
+  const result = await callable({...payload, businessId: requireBusinessId(businessId), operacion});
+  return result.data;
 }
 
 export async function operarFotoVeterinaria(businessId, atencionId, fotoId, operacion, data = {}) {

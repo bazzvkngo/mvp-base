@@ -4,6 +4,14 @@
   gap: var(--space-2);
 }
 
+.veterinary-order-list__group > .erp-panel-title {
+  padding-block-start: var(--space-3);
+}
+
+.veterinary-order-list__group + .veterinary-order-list__group {
+  border-block-start: thin solid var(--color-border-subtle);
+}
+
 .veterinary-box-board__form {
   margin-block-end: var(--space-4);
 }
