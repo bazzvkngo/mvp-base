@@ -996,14 +996,14 @@ service cloud.firestore {
       }
 
       match /clientes/{clienteId} {
-        allow read: if hasBusinessModuleAccess(businessId, ["OWNER", "ADMIN", "VENTAS", "MEMBER"], ["clientes", "cotizaciones", "reportes"])
+        allow read: if hasBusinessModuleAccess(businessId, ["OWNER", "ADMIN", "VENTAS", "SECRETARIA", "MEMBER"], ["clientes", "cotizaciones", "reportes"])
           && resource.data.negocioId == businessId;
         allow create, update, delete: if false;
       }
 
       match /vehiculos/{vehiculoId} {
         allow read: if isBusinessModuleEnabled(businessId, "taller")
-          && hasBusinessModuleAccess(businessId, ["OWNER", "ADMIN", "TECNICO", "MEMBER"], ["taller"])
+          && hasBusinessModuleAccess(businessId, ["OWNER", "ADMIN", "TECNICO", "SECRETARIA", "MEMBER"], ["taller"])
           && resource.data.negocioId == businessId;
         allow create, update, delete: if false;
       }
@@ -1022,7 +1022,7 @@ service cloud.firestore {
 
       match /plazasTaller/{plazaId} {
         allow read: if isBusinessModuleEnabled(businessId, "taller")
-          && hasBusinessModuleAccess(businessId, ["OWNER", "ADMIN", "TECNICO", "MEMBER"], ["taller"])
+          && hasBusinessModuleAccess(businessId, ["OWNER", "ADMIN", "TECNICO", "SECRETARIA", "MEMBER"], ["taller"])
           && resource.data.negocioId == businessId;
         allow create, update, delete: if false;
       }
@@ -1033,18 +1033,21 @@ service cloud.firestore {
 
       match /ordenesTrabajo/{otId} {
         allow read: if isBusinessModuleEnabled(businessId, "taller")
-          && hasBusinessModuleAccess(businessId, ["OWNER", "ADMIN", "TECNICO", "MEMBER"], ["taller"])
+          && hasBusinessModuleAccess(businessId, ["OWNER", "ADMIN", "TECNICO", "SECRETARIA", "MEMBER"], ["taller"])
           && resource.data.negocioId == businessId;
         allow create, update, delete: if false;
 
         match /diagnosticos/{diagnosticoId} {
           allow read: if isBusinessModuleEnabled(businessId, "taller")
-            && hasBusinessModuleAccess(businessId, ["OWNER", "ADMIN", "TECNICO", "MEMBER"], ["taller"])
+            && hasBusinessModuleAccess(businessId, ["OWNER", "ADMIN", "TECNICO", "SECRETARIA", "MEMBER"], ["taller"])
             && resource.data.negocioId == businessId
             && resource.data.otId == otId;
           allow create, update, delete: if false;
         }
 
+        // SECRETARIA no entra aquí: al finalizar la OT cada servicio guarda
+        // precioUnitario (y productos[].precioUnitario) congelados. Pendiente
+        // de decisión del dueño antes de abrirla.
         match /servicios/{servicioOtId} {
           allow read: if isBusinessModuleEnabled(businessId, "taller")
             && hasBusinessModuleAccess(businessId, ["OWNER", "ADMIN", "TECNICO", "MEMBER"], ["taller"])

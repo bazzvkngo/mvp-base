@@ -47,7 +47,7 @@
     "emulators:start": "node scripts/firebase-emulators-start.mjs",
     "build": "vite build --mode production",
     "preview": "vite preview",
-    "test:rules": "firebase emulators:exec --only auth,firestore,storage \"node scripts/rules-smoke.mjs\"",
+    "test:rules": "firebase emulators:exec --only auth,firestore,storage \"node scripts/rules-smoke.mjs && node scripts/secretaria-rules-smoke.mjs\"",
     "test:inventory-rules-budget-fix": "firebase emulators:exec --only auth,firestore \"node scripts/inventory-rules-budget-fix-smoke.mjs\"",
     "test:work-rules-budget-fix": "firebase emulators:exec --only auth,firestore \"node scripts/work-rules-budget-fix-smoke.mjs\"",
     "test:business-verification-rules": "firebase emulators:exec --only auth,firestore,storage \"node scripts/business-verification-rules-smoke.mjs\"",

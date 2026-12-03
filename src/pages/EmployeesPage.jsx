@@ -53,7 +53,7 @@ const PREDEFINED_PROFILE_DESCRIPTIONS = Object.freeze({
   TECNICO: "Inventario y proyectos y trabajos para consulta y operación técnica.",
   FINANZAS: "Ventas, compras, inventario, reportes, rentabilidad y finanzas.",
   MEMBER: "Consulta transversal del negocio y operación técnica de proyectos y trabajos.",
-  SECRETARIA: "Solo inicio y cuenta por ahora. No ve costos ni datos del negocio; sus módulos se definirán más adelante.",
+  SECRETARIA: "Solo su cuenta por ahora. No ve costos ni datos del negocio; sus módulos se definirán más adelante.",
 });
 // Los módulos agrupados como el menú lateral. Los valores y
 // BUSINESS_MODULES siguen siendo la única lista de módulos; uno que no figure aquí cae en "Otros".

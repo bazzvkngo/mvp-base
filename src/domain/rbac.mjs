@@ -126,8 +126,9 @@ const permissionsByRole = Object.freeze({
     P.REPORTS_READ, P.FINANCE_READ,
     P.REFERENCES_READ, P.PRICING_READ, P.COMPANY_READ, P.MEMBERS_READ,
     P.ACCOUNT_READ],
-  // SECRETARIA: etapa 1, sin acceso a datos del negocio. Solo el inicio y su cuenta.
-  SECRETARIA: [P.DASHBOARD_READ, P.ACCOUNT_READ],
+  // SECRETARIA: sin permisos de módulos por ahora; solo su cuenta (aterriza en /cuenta). Las reglas
+  // Firestore ya le dan lectura de clientes y Taller, pero la interfaz aún no se abre.
+  SECRETARIA: [P.ACCOUNT_READ],
 });
 
 const permissionsByModule = Object.freeze({

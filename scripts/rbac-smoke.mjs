@@ -40,9 +40,10 @@ console.log("OK RBAC: perfiles predefinidos compatibles y Colaborador asignable"
   assert.ok(BUSINESS_ROLES.includes("SECRETARIA") && ASSIGNABLE_BUSINESS_ROLES.includes("SECRETARIA"));
   assert.equal(BUSINESS_ROLE_LABELS.SECRETARIA, "Secretaria");
   assert.equal(normalizeBusinessRole(" secretaria "), "SECRETARIA");
-  // Solo inicio y cuenta: ningún otro permiso, ni de lectura ni de escritura ni de costos.
+  // Solo su cuenta: ningún otro permiso, ni de lectura ni de escritura ni de costos (tampoco el inicio).
   const granted = Object.values(BUSINESS_PERMISSIONS).filter((permission) => hasBusinessPermission("SECRETARIA", permission)).sort();
-  assert.deepEqual(granted, [BUSINESS_PERMISSIONS.ACCOUNT_READ, BUSINESS_PERMISSIONS.DASHBOARD_READ].sort());
+  assert.deepEqual(granted, [BUSINESS_PERMISSIONS.ACCOUNT_READ]);
+  assert.equal(hasBusinessPermission("SECRETARIA", BUSINESS_PERMISSIONS.DASHBOARD_READ), false);
   for (const path of ["/clientes", "/cotizaciones", "/ventas", "/inventario", "/compras", "/trabajos", "/reportes", "/finanzas", "/empleados", "/empresa", "/taller"]) {
     assert.equal(canAccessBusinessPath("SECRETARIA", path), false, `SECRETARIA no debe abrir ${path}`);
   }
