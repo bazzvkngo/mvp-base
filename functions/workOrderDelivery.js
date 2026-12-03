@@ -18,6 +18,9 @@ const {
 const {normalizeContactPhone} = require("./contactFormatting");
 
 const OPERATIONS = new Set(["subir", "leer", "estado", "acta", "contacto", "ingreso"]);
+// SECRETARIA (capacidad deliver) ve el documento de identidad solo con la OT en la etapa de entrega.
+const SECRETARIA_IDENTITY_STATES = new Set(["pendiente_entrega", "cerrada"]);
+const isSecretaria = (membership) => membership?.rol === "SECRETARIA";
 const INPUT_FIELDS = new Set(["businessId", "otId", "operacion", "zona", "imagen"]);
 
 function fail(HttpsError, code, message) {
@@ -29,6 +32,11 @@ function assertDeliveryOpen(order, HttpsError) {
   if (order.estado !== "pendiente_entrega") {
     fail(HttpsError, "failed-precondition", "Las fotos de entrega se registran cuando el vehículo está pendiente de entrega.");
   }
+}
+
+// Fotos de entrega: el responsable de la OT, Owner/Administrador (como siempre) y SECRETARIA, que no es responsable de los trabajos.
+function assertDeliveryOperator(membership, order, uid, HttpsError) {
+  if (!isSecretaria(membership)) assertWorkOperator(membership, order, uid, HttpsError);
 }
 
 function photosView(acta) {
@@ -46,7 +54,9 @@ async function entregaOTHandler(request, dependencies) {
     fail(HttpsError, "invalid-argument", "La solicitud de entrega no es válida.");
   }
   const operation = data.operacion;
-  const context = await requireTallerAccess(request, dependencies, ["subir", "contacto"].includes(operation) ? "operate" : "read");
+  // Todas las operaciones de la entrega usan la capacidad deliver: roles operativos actuales y SECRETARIA. Lo que cada operación
+  // permite dentro (acta, ingreso, subir, contacto) se decide abajo por rol.
+  const context = await requireTallerAccess(request, dependencies, "deliver");
   const otId = identifier(data.otId, "La orden de trabajo", HttpsError);
   const orderRef = context.businessRef.collection("ordenesTrabajo").doc(otId);
   const actaRef = orderRef.collection("entrega").doc("acta");
@@ -63,11 +73,15 @@ async function entregaOTHandler(request, dependencies) {
   }
 
   if (operation === "acta") {
-    // Contiene el documento de quien retira: solo Owner/Administrador.
-    if (!hasTallerCapability(context.membership, "manage")) {
+    // Contiene el documento de quien retira: Owner/Administrador, y SECRETARIA solo con la OT pendiente de entrega o cerrada.
+    const manages = hasTallerCapability(context.membership, "manage");
+    if (!manages && !isSecretaria(context.membership)) {
       fail(HttpsError, "permission-denied", "Solo el Owner o el Administrador pueden ver el acta de entrega.");
     }
-    await readOrder();
+    const actaOrder = await readOrder();
+    if (!manages && !SECRETARIA_IDENTITY_STATES.has(actaOrder.estado)) {
+      fail(HttpsError, "permission-denied", "El acta de entrega se consulta cuando la OT está pendiente de entrega o cerrada.");
+    }
     const snapshot = await actaRef.get();
     if (!snapshot.exists || !snapshot.data().entregadaEn) fail(HttpsError, "not-found", "La entrega aún no se registra.");
     const acta = snapshot.data();
@@ -77,11 +91,15 @@ async function entregaOTHandler(request, dependencies) {
   }
 
   if (operation === "ingreso") {
-    // Quién dejó el vehículo en el taller, con su documento: solo Owner/Administrador.
-    if (!hasTallerCapability(context.membership, "manage")) {
+    // Quién dejó el vehículo en el taller, con su documento: Owner/Administrador, y SECRETARIA solo con la OT pendiente de entrega o cerrada.
+    const manages = hasTallerCapability(context.membership, "manage");
+    if (!manages && !isSecretaria(context.membership)) {
       fail(HttpsError, "permission-denied", "Solo el Owner o el Administrador pueden ver el documento de quien entregó el vehículo.");
     }
-    await readOrder();
+    const ingresoOrder = await readOrder();
+    if (!manages && !SECRETARIA_IDENTITY_STATES.has(ingresoOrder.estado)) {
+      fail(HttpsError, "permission-denied", "El documento de quien entregó el vehículo se consulta cuando la OT está pendiente de entrega o cerrada.");
+    }
     const snapshot = await orderRef.collection("recepcionActa").doc("persona").get();
     if (!snapshot.exists) fail(HttpsError, "not-found", "La recepción no registra quién entregó el vehículo.");
     const person = snapshot.data();
@@ -89,9 +107,9 @@ async function entregaOTHandler(request, dependencies) {
   }
 
   if (operation === "contacto") {
-    // Teléfono del cliente: solo Owner/Administrador o el responsable de la OT.
+    // Teléfono del cliente: Owner/Administrador, el responsable de la OT y SECRETARIA (que gestiona la entrega).
     const order = await readOrder();
-    if (!canOperateWorks(context.membership, order, context.uid)) {
+    if (!isSecretaria(context.membership) && !canOperateWorks(context.membership, order, context.uid)) {
       fail(HttpsError, "permission-denied", "Solo el responsable, el Administrador o el Owner pueden contactar al cliente.");
     }
     const clientId = identifier(order.clienteId, "El cliente", HttpsError);
@@ -122,7 +140,7 @@ async function entregaOTHandler(request, dependencies) {
   const hash = createHash("sha256").update(bytes).digest("hex");
   const sealedMessage = `La foto de entrega «${zone.label}» ya fue registrada y no se puede modificar.`;
   const initialOrder = await readOrder();
-  assertWorkOperator(context.membership, initialOrder, context.uid, HttpsError);
+  assertDeliveryOperator(context.membership, initialOrder, context.uid, HttpsError);
   assertDeliveryOpen(initialOrder, HttpsError);
   const initialActa = await actaRef.get();
   const existing = initialActa.exists ? initialActa.data().fotos?.[zone.id] : null;
@@ -135,10 +153,10 @@ async function entregaOTHandler(request, dependencies) {
   await file.save(bytes, {resumable: false, contentType: "image/jpeg", metadata: {metadata: {sha256: hash, zona: zone.id}}});
   try {
     return await db.runTransaction(async (transaction) => {
-      const membership = await assertFreshTallerAccess(transaction, context, dependencies, "operate");
+      const membership = await assertFreshTallerAccess(transaction, context, dependencies, "deliver");
       const [orderSnapshot, actaSnapshot] = await Promise.all([transaction.get(orderRef), transaction.get(actaRef)]);
       const order = assertStoredWorkOrder(orderSnapshot, context.businessId, HttpsError);
-      assertWorkOperator(membership, order, context.uid, HttpsError);
+      assertDeliveryOperator(membership, order, context.uid, HttpsError);
       assertDeliveryOpen(order, HttpsError);
       const current = actaSnapshot.exists ? actaSnapshot.data().fotos?.[zone.id] : null;
       if (current?.hash) {

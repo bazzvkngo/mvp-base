@@ -291,8 +291,9 @@ async function requireManagementAccess(request, dependencies) {
   return requireTallerAccess(request, dependencies, "manage");
 }
 
+// Crear vehículo y listar clientes para elegir al propietario: OWNER, ADMIN, TECNICO y SECRETARIA (capacidad intake_create).
 async function requireCreationAccess(request, dependencies) {
-  return requireTallerAccess(request, dependencies, "create");
+  return requireTallerAccess(request, dependencies, "intake_create");
 }
 
 async function listarClientesSeleccionablesTallerHandler(request, dependencies) {
@@ -337,7 +338,7 @@ async function crearVehiculoHandler(request, dependencies) {
     .doc(requestId);
 
   const result = await db.runTransaction(async (transaction) => {
-    await assertFreshTallerAccess(transaction, context, dependencies, "create");
+    await assertFreshTallerAccess(transaction, context, dependencies, "intake_create");
     const requestSnapshot = await transaction.get(requestRef);
     if (requestSnapshot.exists) {
       const storedRequest = requestSnapshot.data() || {};

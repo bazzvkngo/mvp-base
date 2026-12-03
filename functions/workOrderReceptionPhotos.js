@@ -126,8 +126,8 @@ async function fotosRecepcionOTHandler(request, dependencies) {
   if (!zone || !RECEPTION_PHOTO_ZONES.includes(data.zona)) {
     fail(HttpsError, "invalid-argument", "Selecciona una zona del vehículo válida.");
   }
-  const capability = data.operacion === "leer" ? "read" : "operate";
-  const context = await requireTallerAccess(request, dependencies, capability);
+  // Fotos de recepción (ver y subir): roles operativos actuales y SECRETARIA (capacidad intake).
+  const context = await requireTallerAccess(request, dependencies, "intake");
   const otId = identifier(data.otId, "La orden de trabajo", HttpsError);
   const zona = zone.id;
   const orderRef = context.businessRef.collection("ordenesTrabajo").doc(otId);
@@ -162,7 +162,7 @@ async function fotosRecepcionOTHandler(request, dependencies) {
   });
   try {
     return await db.runTransaction(async (transaction) => {
-      await assertFreshTallerAccess(transaction, context, dependencies, "operate");
+      await assertFreshTallerAccess(transaction, context, dependencies, "intake");
       const order = assertOrder(await transaction.get(orderRef), context.businessId, HttpsError);
       const current = order.fotosRecepcion?.[zona];
       if (current?.hash) {

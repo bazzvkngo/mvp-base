@@ -395,6 +395,9 @@ const errorView = (error) => ({code: error.code, message: error.message, details
     assert.equal(error.message, "La solicitud contiene campos no permitidos.");
   }
   for (const bad of [{tipoDocumento: "pagare"}, {tipoDocumento: 1}, {tipoDocumento: "FACTURA"}, {fechaDocumento: "02-12-2026"}, {fechaDocumento: "2026-12-021"}, {fechaDocumento: 20261202},
+    // Fechas imposibles (validador estricto de calendario, sin truncar): día o mes inexistente, 29 de febrero sin año bisiesto.
+    {fechaDocumento: "2026-02-31"}, {fechaDocumento: "2026-04-31"}, {fechaDocumento: "2026-13-01"}, {fechaDocumento: "2026-00-10"}, {fechaDocumento: "2026-12-00"},
+    {fechaDocumento: "2025-02-29"}, {fechaDocumento: "0000-01-01"}, {fechaDocumento: "2026-1-5"}, {fechaDocumento: "2026-12-02T00:00"},
     {numeroDocumento: "x".repeat(121)}, {numeroDocumento: 5}, {condicionesPago: "x".repeat(2001)}, {observaciones: "x".repeat(4001)}, {observaciones: {a: 1}}, {condicionesPago: null}]) {
     const error = await rejection(secretaria.confirmarVentaSecretariaHandler(req("sec", {ventaId: "v-ot", requestId: rid(), ...bad}), deps));
     assert.equal(error.code, "invalid-argument", JSON.stringify(bad));
@@ -406,6 +409,16 @@ const errorView = (error) => ({code: error.code, message: error.message, details
   assert.deepEqual([...sales.SALE_DOCUMENT_TYPES].sort(), ["boleta", "factura", "otro", "sin_documento"]);
   const normalized = sales.normalizeSaleInput({clienteId: "c", fechaVenta: "2026-12-02", items: [{itemId: "i", cantidad: 1, precioUnitario: 1}], numeroDocumento: "x".repeat(500)}, HttpsError);
   assert.equal(normalized.numeroDocumento.length, 120, "input() de actualizarVentaBorrador sigue usando el mismo límite");
+  // El validador compartido date() de input() NO se tocó (decisión del dueño): sigue aceptando lo que aceptaba. El estricto es solo de SECRETARIA.
+  assert.equal(sales.normalizeSaleInput({clienteId: "c", fechaVenta: "2026-02-31", items: [{itemId: "i", cantidad: 1, precioUnitario: 1}]}, HttpsError).fechaVenta, "2026-02-31");
+  // Validador estricto de saleDocumentFieldsInput: fecha real de calendario, aceptada tal cual (bisiesto incluido); vacía borra el campo.
+  for (const valid of ["2026-12-03", "2024-02-29", "2026-01-31", "2000-02-29", "9999-12-31"]) {
+    assert.deepEqual(sales.saleDocumentFieldsInput({fechaDocumento: valid}, HttpsError), {fechaDocumento: valid}, valid);
+  }
+  assert.deepEqual(sales.saleDocumentFieldsInput({fechaDocumento: ""}, HttpsError), {fechaDocumento: ""});
+  for (const impossible of ["2026-02-31", "2026-12-021", "2100-02-29", "2026-06-31", "2026-02-30"]) {
+    assert.throws(() => sales.saleDocumentFieldsInput({fechaDocumento: impossible}, HttpsError), {code: "invalid-argument"}, impossible);
+  }
 
   const ok = await secretaria.confirmarVentaSecretariaHandler(req("sec", {ventaId: "v-ot", requestId: rid(), tipoDocumento: "factura", numeroDocumento: " F-123 ",
     fechaDocumento: "2026-12-03", condicionesPago: "Pago a 30 días", observaciones: "Entregar en recepción"}), deps);

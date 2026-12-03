@@ -1,0 +1,2545 @@
+{
+ "capacidades": {
+  "OWNER|sinPerfil|read": true,
+  "OWNER|sinPerfil|operate": true,
+  "OWNER|sinPerfil|create": true,
+  "OWNER|sinPerfil|approve": true,
+  "OWNER|sinPerfil|manage": true,
+  "OWNER|sinPerfil|costs": true,
+  "OWNER|sinPerfil|inexistente": false,
+  "OWNER|perfilConTaller|read": false,
+  "OWNER|perfilConTaller|operate": false,
+  "OWNER|perfilConTaller|create": false,
+  "OWNER|perfilConTaller|approve": false,
+  "OWNER|perfilConTaller|manage": false,
+  "OWNER|perfilConTaller|costs": false,
+  "OWNER|perfilConTaller|inexistente": false,
+  "OWNER|perfilSinTaller|read": false,
+  "OWNER|perfilSinTaller|operate": false,
+  "OWNER|perfilSinTaller|create": false,
+  "OWNER|perfilSinTaller|approve": false,
+  "OWNER|perfilSinTaller|manage": false,
+  "OWNER|perfilSinTaller|costs": false,
+  "OWNER|perfilSinTaller|inexistente": false,
+  "ADMIN|sinPerfil|read": true,
+  "ADMIN|sinPerfil|operate": true,
+  "ADMIN|sinPerfil|create": true,
+  "ADMIN|sinPerfil|approve": true,
+  "ADMIN|sinPerfil|manage": true,
+  "ADMIN|sinPerfil|costs": true,
+  "ADMIN|sinPerfil|inexistente": false,
+  "ADMIN|perfilConTaller|read": false,
+  "ADMIN|perfilConTaller|operate": false,
+  "ADMIN|perfilConTaller|create": false,
+  "ADMIN|perfilConTaller|approve": false,
+  "ADMIN|perfilConTaller|manage": false,
+  "ADMIN|perfilConTaller|costs": false,
+  "ADMIN|perfilConTaller|inexistente": false,
+  "ADMIN|perfilSinTaller|read": false,
+  "ADMIN|perfilSinTaller|operate": false,
+  "ADMIN|perfilSinTaller|create": false,
+  "ADMIN|perfilSinTaller|approve": false,
+  "ADMIN|perfilSinTaller|manage": false,
+  "ADMIN|perfilSinTaller|costs": false,
+  "ADMIN|perfilSinTaller|inexistente": false,
+  "VENTAS|sinPerfil|read": false,
+  "VENTAS|sinPerfil|operate": false,
+  "VENTAS|sinPerfil|create": false,
+  "VENTAS|sinPerfil|approve": false,
+  "VENTAS|sinPerfil|manage": false,
+  "VENTAS|sinPerfil|costs": false,
+  "VENTAS|sinPerfil|inexistente": false,
+  "VENTAS|perfilConTaller|read": false,
+  "VENTAS|perfilConTaller|operate": false,
+  "VENTAS|perfilConTaller|create": false,
+  "VENTAS|perfilConTaller|approve": false,
+  "VENTAS|perfilConTaller|manage": false,
+  "VENTAS|perfilConTaller|costs": false,
+  "VENTAS|perfilConTaller|inexistente": false,
+  "VENTAS|perfilSinTaller|read": false,
+  "VENTAS|perfilSinTaller|operate": false,
+  "VENTAS|perfilSinTaller|create": false,
+  "VENTAS|perfilSinTaller|approve": false,
+  "VENTAS|perfilSinTaller|manage": false,
+  "VENTAS|perfilSinTaller|costs": false,
+  "VENTAS|perfilSinTaller|inexistente": false,
+  "COMPRAS|sinPerfil|read": false,
+  "COMPRAS|sinPerfil|operate": false,
+  "COMPRAS|sinPerfil|create": false,
+  "COMPRAS|sinPerfil|approve": false,
+  "COMPRAS|sinPerfil|manage": false,
+  "COMPRAS|sinPerfil|costs": false,
+  "COMPRAS|sinPerfil|inexistente": false,
+  "COMPRAS|perfilConTaller|read": false,
+  "COMPRAS|perfilConTaller|operate": false,
+  "COMPRAS|perfilConTaller|create": false,
+  "COMPRAS|perfilConTaller|approve": false,
+  "COMPRAS|perfilConTaller|manage": false,
+  "COMPRAS|perfilConTaller|costs": false,
+  "COMPRAS|perfilConTaller|inexistente": false,
+  "COMPRAS|perfilSinTaller|read": false,
+  "COMPRAS|perfilSinTaller|operate": false,
+  "COMPRAS|perfilSinTaller|create": false,
+  "COMPRAS|perfilSinTaller|approve": false,
+  "COMPRAS|perfilSinTaller|manage": false,
+  "COMPRAS|perfilSinTaller|costs": false,
+  "COMPRAS|perfilSinTaller|inexistente": false,
+  "TECNICO|sinPerfil|read": true,
+  "TECNICO|sinPerfil|operate": true,
+  "TECNICO|sinPerfil|create": true,
+  "TECNICO|sinPerfil|approve": false,
+  "TECNICO|sinPerfil|manage": false,
+  "TECNICO|sinPerfil|costs": true,
+  "TECNICO|sinPerfil|inexistente": false,
+  "TECNICO|perfilConTaller|read": false,
+  "TECNICO|perfilConTaller|operate": false,
+  "TECNICO|perfilConTaller|create": false,
+  "TECNICO|perfilConTaller|approve": false,
+  "TECNICO|perfilConTaller|manage": false,
+  "TECNICO|perfilConTaller|costs": false,
+  "TECNICO|perfilConTaller|inexistente": false,
+  "TECNICO|perfilSinTaller|read": false,
+  "TECNICO|perfilSinTaller|operate": false,
+  "TECNICO|perfilSinTaller|create": false,
+  "TECNICO|perfilSinTaller|approve": false,
+  "TECNICO|perfilSinTaller|manage": false,
+  "TECNICO|perfilSinTaller|costs": false,
+  "TECNICO|perfilSinTaller|inexistente": false,
+  "FINANZAS|sinPerfil|read": false,
+  "FINANZAS|sinPerfil|operate": false,
+  "FINANZAS|sinPerfil|create": false,
+  "FINANZAS|sinPerfil|approve": false,
+  "FINANZAS|sinPerfil|manage": false,
+  "FINANZAS|sinPerfil|costs": false,
+  "FINANZAS|sinPerfil|inexistente": false,
+  "FINANZAS|perfilConTaller|read": false,
+  "FINANZAS|perfilConTaller|operate": false,
+  "FINANZAS|perfilConTaller|create": false,
+  "FINANZAS|perfilConTaller|approve": false,
+  "FINANZAS|perfilConTaller|manage": false,
+  "FINANZAS|perfilConTaller|costs": false,
+  "FINANZAS|perfilConTaller|inexistente": false,
+  "FINANZAS|perfilSinTaller|read": false,
+  "FINANZAS|perfilSinTaller|operate": false,
+  "FINANZAS|perfilSinTaller|create": false,
+  "FINANZAS|perfilSinTaller|approve": false,
+  "FINANZAS|perfilSinTaller|manage": false,
+  "FINANZAS|perfilSinTaller|costs": false,
+  "FINANZAS|perfilSinTaller|inexistente": false,
+  "MEMBER|sinPerfil|read": true,
+  "MEMBER|sinPerfil|operate": true,
+  "MEMBER|sinPerfil|create": false,
+  "MEMBER|sinPerfil|approve": false,
+  "MEMBER|sinPerfil|manage": false,
+  "MEMBER|sinPerfil|costs": true,
+  "MEMBER|sinPerfil|inexistente": false,
+  "MEMBER|perfilConTaller|read": true,
+  "MEMBER|perfilConTaller|operate": true,
+  "MEMBER|perfilConTaller|create": false,
+  "MEMBER|perfilConTaller|approve": false,
+  "MEMBER|perfilConTaller|manage": false,
+  "MEMBER|perfilConTaller|costs": false,
+  "MEMBER|perfilConTaller|inexistente": false,
+  "MEMBER|perfilSinTaller|read": false,
+  "MEMBER|perfilSinTaller|operate": false,
+  "MEMBER|perfilSinTaller|create": false,
+  "MEMBER|perfilSinTaller|approve": false,
+  "MEMBER|perfilSinTaller|manage": false,
+  "MEMBER|perfilSinTaller|costs": false,
+  "MEMBER|perfilSinTaller|inexistente": false,
+  "SECRETARIA|sinPerfil|read": false,
+  "SECRETARIA|sinPerfil|operate": false,
+  "SECRETARIA|sinPerfil|create": false,
+  "SECRETARIA|sinPerfil|approve": false,
+  "SECRETARIA|sinPerfil|manage": false,
+  "SECRETARIA|sinPerfil|costs": false,
+  "SECRETARIA|sinPerfil|inexistente": false,
+  "SECRETARIA|perfilConTaller|read": false,
+  "SECRETARIA|perfilConTaller|operate": false,
+  "SECRETARIA|perfilConTaller|create": false,
+  "SECRETARIA|perfilConTaller|approve": false,
+  "SECRETARIA|perfilConTaller|manage": false,
+  "SECRETARIA|perfilConTaller|costs": false,
+  "SECRETARIA|perfilConTaller|inexistente": false,
+  "SECRETARIA|perfilSinTaller|read": false,
+  "SECRETARIA|perfilSinTaller|operate": false,
+  "SECRETARIA|perfilSinTaller|create": false,
+  "SECRETARIA|perfilSinTaller|approve": false,
+  "SECRETARIA|perfilSinTaller|manage": false,
+  "SECRETARIA|perfilSinTaller|costs": false,
+  "SECRETARIA|perfilSinTaller|inexistente": false
+ },
+ "gates": {
+  "createQuoteWithNumber": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "updateQuoteDraft": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "duplicateQuoteAsDraft": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "deleteQuoteDraft": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "crearOrdenCompra": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "duplicarOrdenCompraComoBorrador": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "actualizarOrdenCompraBorrador": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "emitirOrdenCompra": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "cancelarOrdenCompra": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "eliminarOrdenCompra": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "registrarRespuestaProveedorOrdenCompra": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "crearRecepcionDesdeOrden": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "actualizarRecepcionBorrador": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "confirmarRecepcion": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "cancelarRecepcionBorrador": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "crearCompra": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "crearCompraDesdeOrden": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "actualizarCompraBorrador": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "confirmarCompra": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "cancelarCompraBorrador": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "revertirCompra": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "crearVenta": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "crearVentaDesdeCotizacion": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "actualizarVentaBorrador": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "confirmarVenta": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "cancelarVentaBorrador": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "cancelarVenta": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "listarVentasSecretaria": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": false,
+    "ADMIN": false,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": true
+   }
+  },
+  "obtenerVentaSecretaria": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": false,
+    "ADMIN": false,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": true
+   }
+  },
+  "confirmarVentaSecretaria": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": false,
+    "ADMIN": false,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": true
+   }
+  },
+  "crearCliente": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "actualizarCliente": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "archivarCliente": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "reactivarCliente": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "eliminarCliente": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "obtenerHistorialCliente": {
+   "capability": null,
+   "verified": false,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "enviarOTAprobacion": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "aprobarOT": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "rechazarOT": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "revalidarDisponibilidadOT": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "obtenerResumenAprobacionOT": {
+   "capability": "read",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "crearVehiculo": {
+   "capability": "create",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "listarClientesSeleccionablesTaller": {
+   "capability": "create",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "actualizarVehiculo": {
+   "capability": "manage",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "cambiarPropietarioVehiculo": {
+   "capability": "manage",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "crearOrdenTrabajo": {
+   "capability": "create",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "registrarRecepcionOrdenTrabajo": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "listarPersonasAsignablesTaller": {
+   "capability": "read",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "listarCatalogoTaller": {
+   "capability": "read",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "registrarDiagnostico": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "actualizarDiagnostico": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "completarDiagnostico": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "crearServicioOT": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "actualizarServicioOT": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "eliminarServicioOT": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "iniciarServicioOT": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "completarServicioOT": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "reabrirServicioOT": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "definirRepuestosServicioOT": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "finalizarReparacionOT": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "registrarEntregaOT": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "cancelarOT": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "obtenerEventosCierreOT": {
+   "capability": "manage",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "obtenerHistorialOT": {
+   "capability": "manage",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "fotosRecepcionOT#subir": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "fotosRecepcionOT#leer": {
+   "capability": "read",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "fotosServicioOT#subir": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "fotosServicioOT#leer": {
+   "capability": "read",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "entregaOT#subir": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "entregaOT#leer": {
+   "capability": "read",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "entregaOT#estado": {
+   "capability": "read",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "entregaOT#acta": {
+   "capability": "read",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "entregaOT#contacto": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "entregaOT#ingreso": {
+   "capability": "read",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "hallazgosOT#reportar": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "hallazgosOT#listar": {
+   "capability": "read",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "hallazgosOT#foto": {
+   "capability": "read",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "hallazgosOT#convertir": {
+   "capability": "manage",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "seguimientoOT#enlace": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "agregarProductoOT": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "actualizarProductoOT": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "eliminarProductoOT": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "crearPlazaTaller#crear": {
+   "capability": "manage",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "actualizarPlazaTaller#actualizar": {
+   "capability": "manage",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "activarPlazaTaller#activar": {
+   "capability": "manage",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "inactivarPlazaTaller#inactivar": {
+   "capability": "manage",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "asignarPlazaOT#asignar": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "liberarPlazaOT#liberar": {
+   "capability": "operate",
+   "verified": true,
+   "module": "taller",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "crearTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "actualizarTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "cambiarEstadoTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "agregarTareaTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "cambiarEstadoTareaTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "agregarSubtareaTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "actualizarSubtareaTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "eliminarSubtareaTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "eliminarTareaTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "asignarTareaTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "documentarTareaTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "anularDocumentacionTareaTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "registrarGastoTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "anularGastoTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "crearAdicionalTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "anularAdicionalTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "adjuntarEvidenciaGastoTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "registrarHorasHombreTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "anularHorasHombreTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "registrarSalidaMaterialTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": true,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "registrarDevolucionMaterialTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "obtenerBalanceTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": true,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "agregarNotaTrabajo": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "crearProveedor": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "actualizarProveedor": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "archivarProveedor": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "reactivarProveedor": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "eliminarProveedor": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "sendQuoteEmail": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "crearCompraDesdeRecepcion": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "sendPurchaseOrderEmail": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "prepareQuoteWhatsAppShare": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "markQuoteEmittedManually": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "transitionQuoteStatus": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "reopenQuote": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "confirmQuoteWhatsAppSent": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "guardarPacienteVeterinario": {
+   "capability": null,
+   "verified": true,
+   "module": "veterinaria",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "guardarCitaVeterinaria": {
+   "capability": null,
+   "verified": true,
+   "module": "veterinaria",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "guardarAtencionVeterinaria": {
+   "capability": null,
+   "verified": true,
+   "module": "veterinaria",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "guardarBoxVeterinario": {
+   "capability": null,
+   "verified": true,
+   "module": "veterinaria",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "guardarRecepcionVeterinaria": {
+   "capability": null,
+   "verified": true,
+   "module": "veterinaria",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "fotosAtencionVeterinaria": {
+   "capability": null,
+   "verified": true,
+   "module": "veterinaria",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "consultarPacientesVeterinariosAsignados": {
+   "capability": null,
+   "verified": true,
+   "module": "veterinaria",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "listarCatalogoVeterinarioParaAtencion": {
+   "capability": null,
+   "verified": true,
+   "module": "veterinaria",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "listarProfesionalesDerivacionVeterinaria": {
+   "capability": null,
+   "verified": true,
+   "module": "veterinaria",
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "updateBusinessInformation": {
+   "capability": null,
+   "verified": false,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "updateBusinessSettings": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "solicitarVerificacionEmpresa": {
+   "capability": null,
+   "verified": false,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": false,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "listarMiembrosNegocio": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "invitarMiembroNegocio": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "listarInvitacionesNegocio": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "revocarInvitacionNegocio": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "actualizarMembresiaNegocio": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "initializeInventoryCatalog": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "saveInventoryArea": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "saveInventoryCategory": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "createInventoryItemWithCode": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "listarPerfilesEmpleados": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "crearPerfilEmpleado": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "actualizarPerfilEmpleado": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "eliminarPerfilEmpleado": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": false,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "updateInventoryItem": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "setInventoryItemStatus": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "confirmInventoryImportV2": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": false,
+    "COMPRAS": true,
+    "TECNICO": false,
+    "FINANZAS": false,
+    "MEMBER": false,
+    "SECRETARIA": false
+   }
+  },
+  "normalizeInventoryItems": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": true,
+    "TECNICO": true,
+    "FINANZAS": true,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "normalizeInventoryDocument": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": true,
+    "TECNICO": true,
+    "FINANZAS": true,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "searchInventoryMarketReferences": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": true,
+    "TECNICO": true,
+    "FINANZAS": true,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  },
+  "suggestQuoteItems": {
+   "capability": null,
+   "verified": true,
+   "module": null,
+   "roles": {
+    "OWNER": true,
+    "ADMIN": true,
+    "VENTAS": true,
+    "COMPRAS": true,
+    "TECNICO": true,
+    "FINANZAS": true,
+    "MEMBER": true,
+    "SECRETARIA": false
+   }
+  }
+ },
+ "ungated": [
+  "acceptLegalTerms",
+  "buscarSeguimientoTaller",
+  "cambiarCorreoUsuarioPlataforma",
+  "cambiarEstadoEmpresaPlataforma",
+  "cambiarEstadoUsuarioPlataforma",
+  "cambiarModulosEmpresaPlataforma",
+  "consultarSeguimientoTaller",
+  "createAdditionalBusiness",
+  "createFirstBusiness",
+  "deleteBusiness",
+  "editarUsuarioPlataforma",
+  "eliminarEmpresaPermanentePlataforma",
+  "getAiRateLimitStatus",
+  "getBusinessSession",
+  "getPublicQuoteProposal",
+  "listarEmpresasPlataforma",
+  "listarMisInvitaciones",
+  "listarUsuariosPlataforma",
+  "obtenerDocumentoVerificacionPlataforma",
+  "obtenerEmpresaPlataforma",
+  "obtenerResumenPlataforma",
+  "obtenerUsuarioPlataforma",
+  "resolverVerificacionEmpresa",
+  "respondPublicQuoteProposal",
+  "responderInvitacion",
+  "restablecerContrasenaUsuarioPlataforma",
+  "setActiveBusiness",
+  "updateBusinessProfile",
+  "updatePersonalProfile"
+ ]
+}

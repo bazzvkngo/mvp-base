@@ -67,7 +67,8 @@ async function seguimientoOTHandler(request, dependencies) {
   if (Object.keys(data).some((key) => !["businessId", "otId", "operacion"].includes(key)) || data.operacion !== "enlace") {
     fail(HttpsError, "invalid-argument", "La solicitud de seguimiento no es válida.");
   }
-  const context = await requireTallerAccess(request, dependencies, "operate");
+  // Enlace de seguimiento para el cliente: roles operativos actuales y SECRETARIA (capacidad deliver).
+  const context = await requireTallerAccess(request, dependencies, "deliver");
   const otId = identifier(data.otId, "La orden de trabajo", HttpsError);
   const orderRef = context.businessRef.collection("ordenesTrabajo").doc(otId);
   const linkRef = orderRef.collection("seguimiento").doc("enlace");

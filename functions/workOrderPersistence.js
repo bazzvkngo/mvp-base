@@ -299,8 +299,9 @@ async function requireManagementAccess(request, dependencies) {
   return requireTallerAccess(request, dependencies, "manage");
 }
 
+// Crear OT: OWNER, ADMIN, TECNICO y SECRETARIA (capacidad intake_create; ver tallerAccess.js).
 async function requireCreationAccess(request, dependencies) {
-  return requireTallerAccess(request, dependencies, "create");
+  return requireTallerAccess(request, dependencies, "intake_create");
 }
 
 async function requireReceptionAccess(request, dependencies) {
@@ -568,7 +569,7 @@ async function crearOrdenTrabajoHandler(request, dependencies) {
   const actorSnapshot = await diagnosisActor(dependencies, context.uid);
 
   const result = await db.runTransaction(async (transaction) => {
-    await assertFreshTallerAccess(transaction, context, dependencies, "create");
+    await assertFreshTallerAccess(transaction, context, dependencies, "intake_create");
     const requestSnapshot = await transaction.get(requestRef);
     if (requestSnapshot.exists) {
       const storedRequest = requestSnapshot.data() || {};
@@ -732,7 +733,8 @@ function legacyReceptionFields(existingReception) {
 
 async function registrarRecepcionOrdenTrabajoHandler(request, dependencies) {
   const {db, FieldValue, HttpsError} = dependencies;
-  const context = await requireReceptionAccess(request, dependencies);
+  // Recepción: roles operativos actuales y SECRETARIA (capacidad intake).
+  const context = await requireTallerAccess(request, dependencies, "intake");
   const otId = identifier(request?.data?.otId, "La orden de trabajo", HttpsError);
   const orderRef = context.businessRef.collection("ordenesTrabajo").doc(otId);
   const personRef = orderRef.collection("recepcionActa").doc("persona");
@@ -741,7 +743,7 @@ async function registrarRecepcionOrdenTrabajoHandler(request, dependencies) {
   let result;
 
   await db.runTransaction(async (transaction) => {
-    await assertFreshTallerAccess(transaction, context, dependencies, "operate");
+    await assertFreshTallerAccess(transaction, context, dependencies, "intake");
     const stored = assertStoredWorkOrder(
       await transaction.get(orderRef),
       context.businessId,
@@ -1307,7 +1309,10 @@ const reabrirServicioOTHandler = (request, deps) => transitionServiceOT(request,
 
 async function transitionWorkOrderClosure(request, dependencies, action) {
   const {db, FieldValue, HttpsError} = dependencies;
-  const context = await requireReceptionAccess(request, dependencies);
+  // Solo registrar la entrega admite a SECRETARIA (capacidad deliver). Finalizar y cancelar siguen con `operate`, que no la
+  // incluye. Hallazgo anotado en la etapa 3b y sin cambiar: cancelar solo exige `operate` (TECNICO y MEMBER pueden cancelar).
+  const closureCapability = action === "entregar" ? "deliver" : "operate";
+  const context = await requireTallerAccess(request, dependencies, closureCapability);
   const allowed = new Set(["businessId", "otId", "requestId", "expectedActualizadoEn", "motivo", "entrega"]);
   if (Object.keys(request?.data || {}).some((field) => !allowed.has(field))) {
     fail(HttpsError, "invalid-argument", "La solicitud de cierre contiene campos no permitidos.");
@@ -1335,7 +1340,8 @@ async function transitionWorkOrderClosure(request, dependencies, action) {
   const fingerprint = createHash("sha256").update(JSON.stringify({otId, action, expected, actor: context.uid, ...(motivo ? {motivo} : {}), ...(delivery ? {delivery} : {})})).digest("hex");
   return db.runTransaction(async (transaction) => {
     const [previous, data] = await Promise.all([
-      transaction.get(requestRef), readApprovalContext(transaction, context, orderRef, dependencies, action === "finalizar" ? "required" : "skip"),
+      transaction.get(requestRef),
+      readApprovalContext(transaction, context, orderRef, dependencies, action === "finalizar" ? "required" : "skip", closureCapability),
     ]);
     if (previous.exists) {
       if (previous.data().negocioId !== context.businessId || previous.data().fingerprint !== fingerprint) {
@@ -1345,6 +1351,9 @@ async function transitionWorkOrderClosure(request, dependencies, action) {
     }
     const {order, services} = data;
     assertDiagnosisRevision(order, expected, HttpsError, "orden de trabajo");
+    if (data.membership.rol === "SECRETARIA" && action !== "entregar") {
+      fail(HttpsError, "permission-denied", "Tu rol solo puede registrar la entrega de una OT.");
+    }
     if (action === "finalizar" && !hasTallerCapability(data.membership, "manage")) {
       fail(HttpsError, "permission-denied", "Solo el Owner o el Administrador pueden finalizar la ejecución.");
     }
@@ -1562,8 +1571,10 @@ function freezeCoreItem(snapshot, businessId, itemId, type, HttpsError, decimals
   };
 }
 
-async function readApprovalContext(transaction, context, orderRef, dependencies, inventoryMode = "required") {
-  await assertFreshTallerAccess(transaction, context, dependencies, "read");
+// `capability`: la capacidad con la que se revalida la membresía. Por defecto `read` (aprobación y vista previa); el cierre pasa
+// `deliver` al registrar la entrega, la única que admite a SECRETARIA. Para los roles actuales `deliver` equivale a `operate`.
+async function readApprovalContext(transaction, context, orderRef, dependencies, inventoryMode = "required", capability = "read") {
+  await assertFreshTallerAccess(transaction, context, dependencies, capability);
   const {db, HttpsError} = dependencies;
   const [orderSnapshot, serviceSnapshot, diagnoses, business, member] = await Promise.all([
     transaction.get(orderRef), transaction.get(orderRef.collection("servicios")),
@@ -1571,11 +1582,15 @@ async function readApprovalContext(transaction, context, orderRef, dependencies,
     transaction.get(context.businessRef), transaction.get(context.membershipRef),
   ]);
   const membership = member.data() || {};
+  // SECRETARIA: acceso por rol y solo con una capacidad suya (deliver); el perfil de módulos no la restringe. Los demás roles
+  // conservan exactamente la comprobación de antes.
+  const bySecretariaRole = membership.rol === "SECRETARIA";
   if (!member.exists || membership.uid !== context.uid || membership.negocioId !== context.businessId ||
-      membership.estado !== "activo" || !TALLER_OPERATION_ROLES.includes(membership.rol)) {
+      membership.estado !== "activo" ||
+      !(bySecretariaRole ? hasTallerCapability(membership, capability) : TALLER_OPERATION_ROLES.includes(membership.rol))) {
     fail(HttpsError, "permission-denied", "Tu membresía ya no permite operar esta OT.");
   }
-  if (membership.profileId) {
+  if (membership.profileId && !bySecretariaRole) {
     const profile = await transaction.get(context.businessRef.collection("perfilesEmpleados").doc(membership.profileId));
     const data = profile.data() || {};
     if (data.negocioId !== context.businessId || data.estado !== "activo" || !data.modulos?.includes("taller")) {

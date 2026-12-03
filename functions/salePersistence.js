@@ -115,6 +115,18 @@ function input(raw, HttpsError) {
     numeroDocumento: text(raw.numeroDocumento, SALE_DOCUMENT_TEXT_LIMITS.numeroDocumento), condicionesPago: text(raw.condicionesPago, SALE_DOCUMENT_TEXT_LIMITS.condicionesPago), observaciones: text(raw.observaciones, SALE_DOCUMENT_TEXT_LIMITS.observaciones),
   };
 }
+// Fecha AAAA-MM-DD exacta y real de calendario, sin truncar ni coaccionar. Es solo para saleDocumentFieldsInput (SECRETARIA):
+// el validador compartido date() de input() no se modifica y conserva su comportamiento para los demás roles.
+function strictCalendarDate(value, label, HttpsError) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (match) {
+    const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+    const calendar = new Date(Date.UTC(year, month - 1, day));
+    // Date.UTC trata los años 0–99 como 1900–1999, así que el año se compara contra lo ingresado: 0000-xx-xx se rechaza.
+    if (calendar.getUTCFullYear() === year && calendar.getUTCMonth() === month - 1 && calendar.getUTCDate() === day) return value;
+  }
+  return fail(HttpsError, "invalid-argument", `${label} no es válida.`);
+}
 // Campos de documento que SECRETARIA puede informar al confirmar. Mismos valores permitidos y largos que input(), pero un
 // valor fuera de rango se rechaza (input() lo coacciona o lo recorta en silencio). Solo devuelve los campos presentes.
 function saleDocumentFieldsInput(raw, HttpsError) {
@@ -126,8 +138,7 @@ function saleDocumentFieldsInput(raw, HttpsError) {
   if (raw.fechaDocumento !== undefined) {
     if (typeof raw.fechaDocumento !== "string") fail(HttpsError, "invalid-argument", "La fecha del documento no es válida.");
     const value = raw.fechaDocumento.trim();
-    if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) fail(HttpsError, "invalid-argument", "La fecha del documento no es válida.");
-    fields.fechaDocumento = value;
+    fields.fechaDocumento = value ? strictCalendarDate(value, "La fecha del documento", HttpsError) : "";
   }
   for (const [name, limit] of Object.entries(SALE_DOCUMENT_TEXT_LIMITS)) {
     if (raw[name] === undefined) continue;

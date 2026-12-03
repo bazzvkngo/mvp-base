@@ -21,6 +21,8 @@ const CLIENT_TYPES = new Set(["persona", "empresa"]);
 const ACTIVE_STATUS = "activo";
 const ARCHIVED_STATUS = "archivado";
 const {SALES_WRITE_ROLES: AUTHORIZED_ROLES} = require("./rbac");
+// Solo crear un cliente admite además a SECRETARIA (etapa 3b); editar, archivar, reactivar y eliminar siguen con AUTHORIZED_ROLES.
+const CLIENT_CREATE_ROLES = Object.freeze([...AUTHORIZED_ROLES, "SECRETARIA"]);
 const CLIENT_INPUT_FIELDS = new Set([
   "tipoCliente",
   "rut",
@@ -354,7 +356,7 @@ async function crearClienteHandler(
   const context = await requireBusinessAccess(
     request,
     {db, HttpsError},
-    {roles: AUTHORIZED_ROLES}
+    {roles: CLIENT_CREATE_ROLES}
   );
   const countryCode = normalizeCountryCode(context.businessSnapshot.data()?.paisCodigo);
   const normalized = normalizeClientInput(request?.data?.cliente || {}, HttpsError, countryCode);
