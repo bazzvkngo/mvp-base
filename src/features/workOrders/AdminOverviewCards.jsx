@@ -22,11 +22,15 @@ function Card({children, hint, title, titleId}) {
 }
 
 // «Ocupación del taller»: cada plaza con su OT y el avance de sus trabajos (sin cifras de dinero).
-function OccupancyCard({businessId, otId, plazas, revision}) {
+// El avance de la OT actual sale de `services` (ya cargado por la página). Las demás OT ocupadas se consultan
+// solo cuando cambia la ocupación real: las plazas, o el estado o la plaza de esta OT (finalizar, cambiar o
+// liberar plaza). Los cambios de trabajos o repuestos no la vuelven a consultar.
+function OccupancyCard({businessId, order, otId, plazas, services}) {
   const [orders, setOrders] = useState([]);
-  const [progressByOrder, setProgressByOrder] = useState({});
+  const [otherProgress, setOtherProgress] = useState({});
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const occupancySignal = `${order?.estado || ""}|${order?.plazaId || ""}`;
 
   useEffect(() => {
     let active = true;
@@ -35,17 +39,18 @@ function OccupancyCard({businessId, otId, plazas, revision}) {
       const list = await listarOrdenesTrabajo(businessId);
       const occupied = [...deriveWorkshopPlazaOccupancy(plazas, list).values()].map((entry) => entry.order);
       const progress = {};
-      await Promise.all(occupied.map(async (order) => {
-        try { progress[order.otId] = workProgress(await listarServiciosOT(businessId, order.otId)); }
-        catch { progress[order.otId] = null; }
+      await Promise.all(occupied.filter((entry) => entry.otId !== otId).map(async (entry) => {
+        try { progress[entry.otId] = workProgress(await listarServiciosOT(businessId, entry.otId)); }
+        catch { progress[entry.otId] = null; }
       }));
-      if (active) { setOrders(list); setProgressByOrder(progress); setError(""); }
+      if (active) { setOrders(list); setOtherProgress(progress); setError(""); }
     })()
       .catch((failure) => { if (active) setError(getWorkOrderErrorMessage(failure)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [businessId, plazas, revision]);
+  }, [businessId, otId, plazas, occupancySignal]);
 
+  const progressByOrder = useMemo(() => ({...otherProgress, [otId]: workProgress(services)}), [otherProgress, otId, services]);
   const occupancy = useMemo(() => deriveWorkshopPlazaOccupancy(plazas, orders), [plazas, orders]);
   const activePlazas = plazas.filter((plaza) => plaza.estado === "activa");
   return <Card title="Ocupación del taller" titleId="work-order-occupancy-title">
@@ -111,9 +116,9 @@ function AuditCard({businessId, otId, revision}) {
   </Card>;
 }
 
-export default function AdminOverviewCards({businessId, otId, plazas, revision}) {
+export default function AdminOverviewCards({businessId, order, otId, plazas, revision, services}) {
   return <div className="work-order-admin-cards">
-    <OccupancyCard businessId={businessId} otId={otId} plazas={plazas} revision={revision} />
+    <OccupancyCard businessId={businessId} order={order} otId={otId} plazas={plazas} services={services} />
     <AuditCard businessId={businessId} otId={otId} revision={revision} />
   </div>;
 }

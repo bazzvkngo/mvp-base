@@ -1,5 +1,5 @@
 import {BUSINESS_PERMISSIONS, hasBusinessPermission} from "../domain/rbac.mjs";
-import React, {useCallback, useEffect, useRef, useState} from "react";
+import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {ArrowLeft, Ban, RefreshCw} from "lucide-react";
 import {useLocation, useNavigate, useParams} from "react-router-dom";
 import Button from "../components/ui/Button";
@@ -27,6 +27,7 @@ import {
   createWorkOrderRequestId,
   ejecutarCierreOT,
   getWorkOrderErrorMessage,
+  listarCatalogoTaller,
   listarServiciosOT,
   obtenerOrdenTrabajo,
 } from "../services/workOrderService";
@@ -71,11 +72,41 @@ export default function WorkOrderDetailPage({businessId, role}) {
   const canManage = hasBusinessPermission(role, BUSINESS_PERMISSIONS.TALLER_MANAGE);
   const canOperate = hasBusinessPermission(role, BUSINESS_PERMISSIONS.TALLER_OPERATE);
 
+  // Catálogo del Taller en memoria, por negocio y usuario (la respuesta depende del rol): se pide una sola vez
+  // mientras la página está abierta y no se vuelve a pedir al cambiar de paso. Un fallo no se guarda.
+  const catalogRef = useRef({key: "", items: null, promise: null});
+  const catalogKey = `${businessId}__${auth.currentUser?.uid || ""}`;
+  const catalogCache = useMemo(() => ({
+    peek: () => (catalogRef.current.key === catalogKey ? catalogRef.current.items : null),
+    load: () => {
+      const cached = catalogRef.current;
+      if (cached.key === catalogKey) {
+        if (cached.items) return Promise.resolve(cached.items);
+        if (cached.promise) return cached.promise;
+      }
+      const promise = listarCatalogoTaller(businessId).then((items) => {
+        if (catalogRef.current.promise === promise) catalogRef.current = {key: catalogKey, items, promise: null};
+        return items;
+      }, (failure) => {
+        if (catalogRef.current.promise === promise) catalogRef.current = {key: "", items: null, promise: null};
+        throw failure;
+      });
+      catalogRef.current = {key: catalogKey, items: null, promise};
+      return promise;
+    },
+  }), [businessId, catalogKey]);
+
   const load = useCallback(async () => {
     if (!businessId || !otId) return;
     setLoading(true);
     setError("");
     try {
+      // Trabajos y plazas no dependen de la OT: salen a la vez. Solo el vehículo espera a conocer su vehiculoId.
+      const servicesRequest = listarServiciosOT(businessId, otId);
+      const plazasRequest = listarPlazasTaller(businessId);
+      // Si la OT no existe o algo falla, las otras dos consultas no deben quedar como rechazos sin atender.
+      servicesRequest.catch(() => {});
+      plazasRequest.catch(() => {});
       const orderItem = await obtenerOrdenTrabajo(businessId, otId);
       if (!orderItem) {
         setOrder(null);
@@ -85,9 +116,7 @@ export default function WorkOrderDetailPage({businessId, role}) {
         return;
       }
       const [vehicleItem, serviceItems, plazaItems] = await Promise.all([
-        obtenerVehiculo(businessId, orderItem.vehiculoId),
-        listarServiciosOT(businessId, otId),
-        listarPlazasTaller(businessId),
+        obtenerVehiculo(businessId, orderItem.vehiculoId), servicesRequest, plazasRequest,
       ]);
       setOrder(orderItem);
       setSelectedStep(null);
@@ -205,7 +234,7 @@ export default function WorkOrderDetailPage({businessId, role}) {
       ? <ApprovalPanel businessId={businessId} otId={otId} order={order} onChanged={refreshServices} />
       : <div className="erp-empty-state" role="status">Registra la recepción para poder aprobar el ingreso.</div>)}
     {activeStep === "ejecucion" && (["en_reparacion", "pendiente_entrega", "cerrada"].includes(order.estado)
-      ? <ExecutionPanel businessId={businessId} currentUserUid={currentUserUid} finalizeBusy={closureBusy}
+      ? <ExecutionPanel businessId={businessId} currentUserUid={currentUserUid} catalogCache={catalogCache} finalizeBusy={closureBusy}
         onChanged={refreshServices} onFinalize={() => beginClosure("finalizar")}
         order={order} otId={otId} role={role} services={services} />
       : <div className="erp-empty-state" role="status">{isWorkOrderWaitingForPlaza(order)

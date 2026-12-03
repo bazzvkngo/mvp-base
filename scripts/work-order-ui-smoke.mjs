@@ -177,7 +177,9 @@ assert.match(fs.readFileSync("src/features/workOrders/ReceptionPanel.jsx", "utf8
 assert.match(executionPanel, /Ocultar recepción/);
 assert.match(executionPanel, /Fotos selladas/);
 assert.match(executionPanel, /Daños previos/);
-assert.match(executionPanel, /listarCatalogoTaller/);
+assert.match(executionPanel, /catalogCache\.load\(\)/);
+assert.match(detail, /listarCatalogoTaller\(businessId\)/, "la página guarda el catálogo en memoria por negocio y usuario");
+assert.doesNotMatch(detail, /localStorage|sessionStorage/);
 assert.match(executionPanel, /<LoadingState variant="section" label="Cargando catálogo\.\.\." \/>/);
 assert.match(executionPanel, /tipoItem === "servicio"/);
 assert.match(executionPanel, /tipoItem === "producto"/);
@@ -185,7 +187,7 @@ assert.match(executionPanel, /Solo el responsable \(\{order\.responsableNombre/)
 assert.match(executionPanel, /Finalizar ejecución/);
 assert.match(executionPanel, /Trabajos terminados\. El Administrador o el Owner pueden finalizar la ejecución\./);
 assert.match(executionPanel, /canManage && progress\.complete/);
-assert.match(executionPanel, /reloadInventory/);
+assert.doesNotMatch(executionPanel, /reloadInventory/, "el stock no cambia al editar repuestos: el catálogo no se recarga");
 assert.match(executionPanel, /crearServicioOT\(businessId, otId, \{itemId: newItemId\}/);
 assert.doesNotMatch(executionPanel, /responsableUid/);
 assert.doesNotMatch(executionPanel, /getInventoryItems/);
@@ -371,6 +373,8 @@ for (const text of ["¿Qué encontraste?", "Urgente · seguridad", "Recomendado"
   assert.ok(findings.includes(text), `Hallazgos: falta «${text}»`);
 }
 assert.match(findings, /running && canConvert && !finding\.convertido/);
+assert.doesNotMatch(findings, /revision/, "los hallazgos no se recargan por la revisión de la OT");
+assert.match(findings, /reportarHallazgoOT[\s\S]*Promise\.all\(\[load\(\), onChanged\(\)\]\)/);
 assert.match(findings, /!draft\.descripcion\.trim\(\) \|\| draft\.urgente === null\)/);
 assert.doesNotMatch(findings, /Foto \(obligatoria\)/);
 assert.doesNotMatch(findings, /precio|monto|subtotal|formatBusinessMoney|costo/i);
@@ -451,7 +455,8 @@ assert.match(newVehiclePage, /location\.state\?\.returnTo === NEW_WORK_ORDER_PAT
 assert.match(newVehiclePage, /navigate\(NEW_WORK_ORDER_PATH, \{replace: true, state: \{vehiculoId: vehicle\.vehiculoId\}\}\)/);
 assert.match(newVehiclePage, /normalizeVehiclePlate\(location\.state\?\.patente\)/);
 const trackingServer = fs.readFileSync("functions/workOrderTracking.js", "utf8");
-assert.match(trackingServer, /requireTallerAccess\(request, dependencies, "operate"\)/);
+// El enlace de seguimiento exige acceso de Taller con la capacidad «deliver» (roles operativos + SECRETARIA).
+assert.match(trackingServer, /requireTallerAccess\(request, dependencies, "deliver"\)/);
 assert.match(fs.readFileSync("functions/index.js", "utf8"), /exports\.consultarSeguimientoTaller = onCall\(/);
 assert.match(fs.readFileSync("functions/index.js", "utf8"), /exports\.buscarSeguimientoTaller = onCall\(/);
 assert.match(fs.readFileSync("functions/index.js", "utf8"), /exports\.seguimientoOT = onCall\(/);

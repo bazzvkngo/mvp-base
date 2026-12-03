@@ -12,7 +12,7 @@ import {getReceptionWarningLightLabel} from "../../domain/workOrderReceptionMode
 import {
   actualizarProductoOT, agregarProductoOT, completarServicioOT, createWorkOrderRequestId, crearServicioOT,
   definirRepuestosServicioOT, eliminarProductoOT, eliminarServicioOT, getWorkOrderErrorMessage, iniciarServicioOT,
-  listarCatalogoTaller, reabrirServicioOT,
+  reabrirServicioOT,
 } from "../../services/workOrderService";
 import ExecutionFindings from "./ExecutionFindings";
 import ExecutionWorkItem from "./ExecutionWorkItem";
@@ -48,7 +48,7 @@ function ReceptionSummary({order}) {
 // Pantalla de ejecución (prototipo «Panel del Taller»): motivo del cliente, trabajos sin montos y los
 // requisitos para finalizar.
 export default function ExecutionPanel({
-  businessId, currentUserUid, finalizeBusy = false, onChanged, onFinalize, order, otId, role, services,
+  businessId, catalogCache, currentUserUid, finalizeBusy = false, onChanged, onFinalize, order, otId, role, services,
 }) {
   const canOperatePermission = hasBusinessPermission(role, BUSINESS_PERMISSIONS.TALLER_OPERATE);
   const canManage = hasBusinessPermission(role, BUSINESS_PERMISSIONS.TALLER_MANAGE);
@@ -58,8 +58,9 @@ export default function ExecutionPanel({
   // Los nombres del catálogo se congelan al finalizar la ejecución; antes se lee el catálogo vigente.
   const frozen = ["pendiente_entrega", "cerrada"].includes(order.estado);
   const finished = frozen; // la ejecución ya terminó: se muestra lo que se hizo, sin acciones
-  const [inventory, setInventory] = useState([]);
-  const [loading, setLoading] = useState(true);
+  // El catálogo vive en memoria en la página (por negocio y usuario): al volver a este paso no se pide de nuevo.
+  const [inventory, setInventory] = useState(() => catalogCache.peek() || []);
+  const [loading, setLoading] = useState(() => !catalogCache.peek());
   const [loadError, setLoadError] = useState("");
   const [openId, setOpenId] = useState(null);
   const [receptionOpen, setReceptionOpen] = useState(false);
@@ -72,29 +73,24 @@ export default function ExecutionPanel({
   useEffect(() => {
     let active = true;
     setLoading(true);
-    listarCatalogoTaller(businessId)
+    catalogCache.load()
       .then((items) => { if (active) { setInventory(items); setLoadError(""); } })
       .catch((failure) => { if (active) setLoadError(getWorkOrderErrorMessage(failure)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [businessId]);
-
-  // El stock de Inventario puede cambiar en otras pantallas: se recarga tras cada cambio de repuestos.
-  const reloadInventory = useCallback(async () => {
-    try { setInventory(await listarCatalogoTaller(businessId)); } catch (_reloadError) { /* conserva el catálogo anterior */ }
-  }, [businessId]);
+  }, [catalogCache]);
 
   const serviceOptions = useMemo(() => inventory.filter((item) => item.tipoItem === "servicio" && item.estado === "activo"), [inventory]);
   const productOptions = useMemo(() => inventory.filter((item) => item.tipoItem === "producto" && item.estado === "activo"), [inventory]);
   const lookup = useCallback((itemId) => inventory.find((item) => item.itemId === itemId), [inventory]);
 
   // Ejecuta una acción del servidor con el mismo manejo de errores; devuelve true si salió bien.
-  const run = useCallback(async (action, message, {stock = false} = {}) => {
+  const run = useCallback(async (action, message) => {
     if (busy) return false;
     setBusy(true); setError(""); setNotice("");
     try {
       await action();
-      await Promise.all([onChanged(), stock ? reloadInventory() : Promise.resolve()]);
+      await onChanged();
       if (message) setNotice(message);
       return true;
     } catch (failure) {
@@ -104,7 +100,7 @@ export default function ExecutionPanel({
       }
       return false;
     } finally { setBusy(false); }
-  }, [busy, onChanged, reloadInventory]);
+  }, [busy, onChanged]);
 
   const revision = (service) => service.actualizadoEn?.toMillis?.();
   const actions = {
@@ -122,13 +118,13 @@ export default function ExecutionPanel({
       return run(() => existing
         ? actualizarProductoOT(businessId, otId, service.servicioOtId, existing.productoOtId, quantity, revision(service))
         : agregarProductoOT(businessId, otId, service.servicioOtId, draft.itemId, quantity, createWorkOrderRequestId()),
-      "Repuesto guardado. El stock no se modificó.", {stock: true});
+      "Repuesto guardado. El stock no se modificó.");
     },
     changeQuantity: (service, product, quantity) => run(() =>
-      actualizarProductoOT(businessId, otId, service.servicioOtId, product.productoOtId, quantity, revision(service)), "", {stock: true}),
+      actualizarProductoOT(businessId, otId, service.servicioOtId, product.productoOtId, quantity, revision(service)), ""),
     removeProduct: (service, product) => run(() =>
       eliminarProductoOT(businessId, otId, service.servicioOtId, product.productoOtId, revision(service)),
-    "Repuesto quitado. El stock no se modificó.", {stock: true}),
+    "Repuesto quitado. El stock no se modificó."),
     askRemoveWork: (service) => setConfirmation({kind: "quitar", service}),
     askReopen: (service) => setConfirmation({kind: "reabrir", service}),
   };
@@ -195,8 +191,8 @@ export default function ExecutionPanel({
       </div>
     </Card>
 
-    <ExecutionFindings businessId={businessId} canConvert={canManage} canReport={canOperate} onConverted={onChanged}
-      otId={otId} revision={order.actualizadoEn?.toMillis?.()} running={running} serviceOptions={serviceOptions} />
+    <ExecutionFindings businessId={businessId} canConvert={canManage} canReport={canOperate} onChanged={onChanged}
+      otId={otId} running={running} serviceOptions={serviceOptions} />
 
     {!finished && <Card title="Para finalizar la ejecución">
       <ul className="work-order-requirements" aria-label="Para finalizar la ejecución">

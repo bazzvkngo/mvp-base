@@ -15,7 +15,7 @@ const EMPTY_DRAFT = {descripcion: "", urgente: null, imagen: "", nombreFoto: ""}
 // Hallazgos de la ejecución (prototipo): observaciones fuera del motivo de ingreso; la foto es opcional.
 // Solo se vuelven trabajo si el cliente decide hacerlo; esa decisión la registra un Owner o Administrador.
 export default function ExecutionFindings({
-  businessId, canConvert, canReport, onConverted, otId, revision, running, serviceOptions,
+  businessId, canConvert, canReport, onChanged, otId, running, serviceOptions,
 }) {
   const [findings, setFindings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -33,7 +33,7 @@ export default function ExecutionFindings({
     catch (failure) { setError(getWorkOrderErrorMessage(failure)); }
     finally { setLoading(false); }
   }, [businessId, otId]);
-  useEffect(() => { void load(); }, [load, revision]);
+  useEffect(() => { void load(); }, [load]);
 
   const takePhoto = async (file) => {
     if (!file || busy) return;
@@ -55,7 +55,8 @@ export default function ExecutionFindings({
       await reportarHallazgoOT(businessId, otId, draft, requestId);
       setDraft(EMPTY_DRAFT); setRequestId(createWorkOrderRequestId()); setOpen(false);
       setNotice("Hallazgo reportado.");
-      await load();
+      // Reportar actualiza la OT en el servidor: se refresca para que su revisión no quede vieja.
+      await Promise.all([load(), onChanged()]);
     } catch (failure) { setError(getWorkOrderErrorMessage(failure)); }
     finally { setBusy(false); }
   };
@@ -68,7 +69,7 @@ export default function ExecutionFindings({
     try {
       await convertirHallazgoOT(businessId, otId, finding.hallazgoId, itemId, createWorkOrderRequestId());
       setNotice("Hallazgo agregado como trabajo.");
-      await Promise.all([load(), onConverted()]);
+      await Promise.all([load(), onChanged()]);
     } catch (failure) { setError(getWorkOrderErrorMessage(failure)); }
     finally { setBusy(false); }
   };
